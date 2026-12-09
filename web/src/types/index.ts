@@ -21,7 +21,7 @@ export interface RoutineBlock {
   medTaken?: boolean; medTime?: TimeOfDay; substances?: string[]; caffeineCups?: number;
   lastCaffeine?: TimeOfDay; exercised?: boolean; stressor?: boolean; tags?: string[];
 }
-export interface CycleBlock { phase?: string; symptoms?: string[] }
+export interface CycleBlock { phase?: string; sensations?: string[] }
 
 export interface BlockAnswers {
   mood?: MoodBlock; energy?: EnergyBlock; sleep?: SleepBlock; cognition?: CognitionBlock;

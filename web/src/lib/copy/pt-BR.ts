@@ -1,0 +1,52 @@
+/**
+ * Todo texto de interface do Ritmo (contracts.md §9). Tom neutro e acolhedor:
+ * sem diagnóstico, sem culpa, sem contagem de dias. `npm test` faz o lint de vocabulário.
+ */
+export const COPY = {
+  app: { name: 'Ritmo', discreetName: 'Notas', tagline: 'Um minuto por dia para conhecer o seu ritmo.' },
+  nav: { today: 'Hoje', trends: 'Tendências', patterns: 'Padrões', history: 'Histórico', notebook: 'Caderno', summary: 'Resumo para consulta', settings: 'Ajustes' },
+  greet: { night: 'Boa madrugada', morning: 'Bom dia', afternoon: 'Boa tarde', evening: 'Boa noite' },
+  home: {
+    checkInMorning: 'Check-in da manhã', checkInMidday: 'Check-in do meio do dia', checkInEvening: 'Check-in da noite',
+    done: 'Registro concluído. Você pode ajustar se quiser.',
+    draft: 'Você parou no meio. Quer continuar de onde parou?',
+    paused: 'Você está em pausa. Sem cobranças.',
+    start: 'Começar', continue: 'Continuar', registerEpisode: 'Registrar episódio',
+  },
+  checkIn: {
+    title: 'Como está sendo seu dia?',
+    subtitle: 'Os cinco blocos padrão ficam sempre disponíveis. Não é necessário preencher todos.',
+    optionalTitle: 'Se quiser olhar mais de perto',
+    optionalSubtitle: 'Os blocos que você ativou aparecem abaixo. Preencha apenas os que fizerem sentido neste dia.',
+    open: 'Abrir', close: 'Fechar', save: 'Salvar check-in', hint: 'Toque em um ponto para registrar',
+    varied: 'Variou bastante', details: 'Detalhes adicionais', noDetail: 'Não quero detalhar agora',
+    progress: (n: number, m: number): string => `${n} de ${m} blocos com registro`,
+    draftSaved: 'Rascunho salvo. Você retoma de onde parou.',
+    saved: 'Registro salvo',
+  },
+  scale: { labels: ['Muito abaixo', 'Abaixo', 'Habitual', 'Acima', 'Muito acima'] as const, usual: 'Habitual', aboveUsual: 'do habitual' },
+  blocks: {
+    mood: { n: 1, title: 'Humor', description: 'Acima ou abaixo do habitual descreve intensidade, não significa necessariamente melhor ou pior. Alegria, euforia, irritabilidade e tristeza podem coexistir; use os detalhes para diferenciá-las.' },
+    energy: { n: 2, title: 'Energia e ativação', description: 'Energia, agitação e atividade não são a mesma coisa. Você pode ter muita energia sem inquietação, ou sentir agitação mesmo estando cansada.' },
+    sleep: { n: 3, title: 'Sono', description: 'A avaliação geral não substitui duração e descanso. Nos detalhes, diferencie dormir pouco por dificuldade para dormir de dormir pouco sem sentir necessidade de continuar dormindo.' },
+    cognition: { n: 4, title: 'Pensamentos e cognição', description: 'Pensamentos rápidos, ruminação, preocupação e dificuldade de concentração podem ter experiências diferentes. A resposta geral é apenas um resumo; detalhe o que ocorreu quando fizer sentido.' },
+    behavior: { n: 5, title: 'Comportamento e sociabilidade', description: 'Interagir mais não significa necessariamente agir por impulso. Observe separadamente fala, iniciativa e capacidade de concluir o essencial.' },
+    impulsivity: { n: 6, title: 'Impulsividade e compulsividade', description: 'Registre se houve um impulso ou episódio. O detalhe de cada um fica no registro de episódio.' },
+    routine: { n: 7, title: 'Rotina, medicação e consumo', description: 'Medicação, cafeína, exercício e eventos estressantes ajudam a entender o que anda junto com a sua energia.' },
+    cycle: { n: 8, title: 'Ciclo menstrual', description: 'Opcional. Ajuda a ver se o ciclo acompanha mudanças de sono, humor e energia.' },
+  },
+  analysis: {
+    gathering: 'Ainda juntando dados',
+    disclaimer: 'Descrições do que foi registrado. Coincidência não é causa.',
+    notDiagnosis: 'O Ritmo é um diário de acompanhamento. Não faz diagnóstico nem substitui profissionais de saúde.',
+  },
+  notebook: {
+    empty: 'Seu caderno está vazio. Escreva do jeito que vier.',
+    private: 'Um espaço só seu. Fica fora do resumo para consulta.',
+    write: 'Escrever', saved: 'Salvo', deleted: 'Nota excluída.', undo: 'Desfazer',
+  },
+  privacy: { local: 'Seus dados ficam só neste aparelho. Nada é enviado para a internet.', reminderNeutral: 'Você tem um lembrete.' },
+  help: { support: 'Se você está em sofrimento, o CVV atende 24 horas, de graça, pelo 188.', crisisLine: 'Em crise, ligue para o 188.' },
+} as const;
+
+export type Copy = typeof COPY;

@@ -23,6 +23,15 @@ describe('configurações', () => {
   });
 });
 
+describe('leitura em transação somente leitura (liveQuery)', () => {
+  it('getSettings e getCheckIn não gravam, então funcionam em transação "r"', async () => {
+    const d = db();
+    await expect(d.transaction('r', d.settings, () => getSettings())).resolves.toEqual(DEFAULT_SETTINGS);
+    await expect(d.transaction('r', d.checkIns, () => getCheckIn('2026-01-01', 'morning'))).resolves.toBeUndefined();
+    expect(await d.settings.count()).toBe(0); // a leitura não criou registro
+  });
+});
+
 describe('check-ins', () => {
   it('grava por bloco, mescla e mantém um registro por (data, slot)', async () => {
     await saveBlock('2026-02-01', 'morning', 'mood', { value: 4 });

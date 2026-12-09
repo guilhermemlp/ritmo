@@ -65,11 +65,9 @@ export const DEFAULT_SETTINGS: Settings = {
   coping: [], showEpisodeInterval: false,
 };
 
+/** Só lê: sem registro, devolve os padrões. Nunca grava, pois roda dentro de transações de leitura (liveQuery). */
 export async function getSettings(): Promise<Settings> {
-  const s = await db().settings.get('singleton');
-  if (s) return s;
-  await db().settings.put(DEFAULT_SETTINGS);
-  return DEFAULT_SETTINGS;
+  return (await db().settings.get('singleton')) ?? DEFAULT_SETTINGS;
 }
 
 export async function updateSettings(patch: Partial<Omit<Settings, 'id' | 'schemaVersion'>>): Promise<Settings> {
