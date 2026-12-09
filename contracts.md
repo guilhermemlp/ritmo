@@ -76,7 +76,7 @@ export interface Settings {
 
 **Regras:** um check-in por `(date, slot)` para `morning` e `evening`; `midday` também é um por dia (o bloco mescla; as métricas usam a média dos slots do dia). Um bloco "tem registro" se qualquer campo dele existe. O check-in vira `complete` ao salvar (nunca exige bloco algum).
 
-## 3. Banco (`src/lib/db/schema.ts`) — Dexie `ritmo-db`
+## 3. Banco (`src/lib/db/index.ts`) — Dexie `ritmo-db`
 
 ```ts
 this.version(1).stores({
@@ -90,23 +90,23 @@ this.version(1).stores({
 ```
 Migrações: nova `version(n+1)` com `.upgrade()`; nunca editar versão publicada. `settings` tem sempre a linha `singleton`. Na abertura: `navigator.storage?.persist?.()`.
 
-## 4. API de dados (`src/lib/db/*`) — todas `async`, testáveis com `fake-indexeddb`
+## 4. API de dados (`src/lib/db/index.ts`, arquivo único) — todas `async`, testáveis com `fake-indexeddb`
 
 ```ts
-// checkins.ts
+// check-ins
 getCheckIn(date, slot): Promise<CheckIn | undefined>
 listCheckIns(range: DateRange): Promise<CheckIn[]>
 saveBlock<K extends keyof BlockAnswers>(date, slot, block: K, patch: Partial<NonNullable<BlockAnswers[K]>>): Promise<CheckIn>   // grava por bloco (rascunho)
 completeCheckIn(id, durationSec): Promise<CheckIn>
-// episodes.ts
+// episódios
 addEpisode(input: Omit<Episode,'id'|'date'>): Promise<Episode>   updateEpisode(id, patch)   removeEpisode(id)   listEpisodes(range)
-// notes.ts
+// notas
 upsertNote(note: Partial<Note> & { text: string }): Promise<Note>   removeNote(id)   listNotes(q?: { text?: string; tag?: string })
-// factors.ts, pauses.ts, settings.ts
+// fatores, pausas e ajustes
 listFactors(kind?)  addFactor(kind,label)  toggleFactor(id)    startPause(from,to?)  endPause(id,end)  isPausedOn(date,pauses)
 getSettings()  updateSettings(patch)
-// data.ts
-exportCsv(range): Promise<Blob>   createBackup(): Promise<Blob>   restoreBackup(file): Promise<RestoreReport>   wipeAll(): Promise<void>
+// dados (CSV, backup, limpeza)
+exportCsv(range): Promise<Blob>   createBackup(): Promise<Blob>   restoreBackup(text: string): Promise<RestoreReport>   wipeAll(): Promise<void>
 ```
 `restoreBackup` valida tudo com Zod **antes** de apagar algo. `wipeAll` recria `settings` padrão. Notas e episódios entram no backup, no CSV de episódios e **nunca** no resumo para consulta sem escolha explícita.
 
@@ -139,14 +139,16 @@ Entrada comum: `{ days: DayRecord[]; pauses: PauseRange[] }`. `DayRecord` é a v
 - **Resumo (PDF):** gerado no aparelho (`window.print` com CSS de impressão). Seções escolhidas pelo usuário; episódios podem ficar de fora; **notas nunca entram por padrão**.
 - **PIN:** guardar apenas hash (SHA-256 com sal local), nunca o PIN. Bloqueio automático por `autoLockMin`. **Modo discreto:** nome/ícone/notificações neutros.
 
-## 7. Plataforma (`src/lib/utils/platform.ts`)
+## 7. Plataforma
+
+**Hoje:** `persistStorage` (em `src/lib/db/index.ts`) e o service worker (`public/sw.js`, registrado por `RegisterSW`) para uso offline; manifest e ícones PNG para instalação. **Ainda não existe** `src/lib/utils/platform.ts`: o contrato abaixo vale para lembretes, que estão pendentes.
 
 `requestNotificationPermission`, `scheduleReminders` (best effort), `persistStorage`, `isInstalled`, `promptInstall`. Permissão só ao ativar o primeiro lembrete. Texto neutro; com modo discreto, "Você tem um lembrete." Camada trocável por Capacitor em [F2].
 
 ## 8. Telas, rotas e componentes
 
-Rotas: `/` redireciona · `/onboarding` · `/hoje` · `/check-in/[slot]` · `/tendencias` · `/padroes` (`?aba=episodios|explorar`) · `/historico` · `/historico/[date]` · `/caderno` (lista + editor; em telas grandes, dois painéis) · `/resumo` · `/ajustes/[secao]` · `/pausa` · `/bloqueio`.
-Componentes-chave (props em `web/src/components`): `BlockCard`, `RelScale`, `SleepDial`, `TrendChart`, `Sheet`, `EpisodeSheet`, `NoteEditor`, `Sidebar`/`TabBar`, `CommandPalette`.
+Rotas: `/` redireciona · `/onboarding` · `/hoje` · `/check-in (`?slot=morning|midday|evening`; sem o parâmetro, escolhe pela hora)` · `/tendencias` · `/padroes` (`?aba=episodios|explorar`) · `/historico` · `/historico/[date]` · `/caderno` (lista + editor; em telas grandes, dois painéis) · `/resumo` · `/ajustes/[secao]` · `/pausa` · `/bloqueio`.
+Componentes compartilhados (`web/src/components`): `AppShell` (barra lateral/abas, atalhos, `useUi`), `EpisodeSheet`, `RegisterSW` e, em `ui.tsx`, `Dial`, `TrendChart`, `SleepChart`, `Spark`, `Face`, `Bars`, `Icon`, `ViewSwitch`. Blocos, escala e editor de notas ficam dentro das páginas.
 **Regras de UI:** alvos ≥ 44 px (meta 48) · contraste ≥ 4,5:1 nos dois temas (verificado) · série distinta por traço, não só cor · escala em **uma** cor · `prefers-reduced-motion` respeitado · atalhos de teclado em ≥ 960 px (`E`, `C`, `N`, `/`, `Ctrl+K`, `1–5`).
 
 ## 9. Textos
