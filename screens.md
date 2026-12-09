@@ -53,7 +53,7 @@ HOJE ─┬─► Check-in (blocos) ─► Conclusão ─┬─► Escrever uma 
 | 05 Comportamento e sociabilidade | Começar tarefas · fala e socialização · iniciativa · cumpriu o essencial |
 | 06 Impulsividade e compulsividade *(opcional)* | Houve impulso/episódio · **Registrar episódio** |
 | 07 Rotina, medicação e consumo *(opcional)* | Medicação (+ horário no Completo) · consumo · café e última xícara · exercício · estressor · marcas do dia |
-| 08 Ciclo menstrual *(opcional, desligado)* | Fase · sintomas físicos |
+| 08 Ciclo menstrual *(opcional, desligado)* | Fase · sensações físicas |
 
 Rodapé: "N de M blocos com registro" + barra + **Salvar check-in**. Sair guarda **rascunho** (volta na Home). Estilo alternativo **Uma por vez** (Ajustes).
 

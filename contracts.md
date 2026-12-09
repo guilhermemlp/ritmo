@@ -37,7 +37,7 @@ export type Completion = 'yes' | 'partial' | 'no';
 export interface BehaviorBlock  { initiation?: Rel5; sociability?: Rel5; initiative?: Rel5; completion?: Completion }
 export interface ImpulsivityBlock { had?: boolean }                 // detalhes ficam em Episode
 export interface RoutineBlock   { medTaken?: boolean; medTime?: TimeOfDay; substances?: string[]; caffeineCups?: number; lastCaffeine?: TimeOfDay; exercised?: boolean; stressor?: boolean; tags?: string[] }
-export interface CycleBlock     { phase?: string; symptoms?: string[] }
+export interface CycleBlock     { phase?: string; sensations?: string[] }
 
 export interface BlockAnswers {
   mood?: MoodBlock; energy?: EnergyBlock; sleep?: SleepBlock; cognition?: CognitionBlock; behavior?: BehaviorBlock;
@@ -74,7 +74,7 @@ export interface Settings {
 }
 ```
 
-**Regras:** um check-in por `(date, slot)` para `morning` e `evening`; `midday` aceita vários (as métricas usam a média). Um bloco "tem registro" se qualquer campo dele existe. O check-in vira `complete` ao salvar (nunca exige bloco algum).
+**Regras:** um check-in por `(date, slot)` para `morning` e `evening`; `midday` também é um por dia (o bloco mescla; as métricas usam a média dos slots do dia). Um bloco "tem registro" se qualquer campo dele existe. O check-in vira `complete` ao salvar (nunca exige bloco algum).
 
 ## 3. Banco (`src/lib/db/schema.ts`) — Dexie `ritmo-db`
 
