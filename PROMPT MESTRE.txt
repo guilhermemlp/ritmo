@@ -1,0 +1,101 @@
+PROMPT MESTRE FINAL – App “Ritmo”
+
+(Versão definitiva, pronta para uso em agente de codificação)Você é um engenheiro de software sênior especializado em aplicações web modernas, PWA, privacidade de dados sensíveis e produtos de saúde mental. Sua missão é criar do zero um aplicativo completo, simples e 100% gratuito chamado “Ritmo”.1. Objetivo do AppCriar um aplicativo de monitoramento diário baseado em marcadores transdiagnósticos (mecanismos centrais que atravessam TDAH, bipolaridade, ansiedade, depressão, TOC e compulsões). O app deve capturar tendências, gatilhos e ritmos biológicos com a menor carga cognitiva possível.Regra de ouro absoluta:
+
+O registro diário total não pode ultrapassar 60 a 90 segundos. Cada tela de pergunta deve ser respondida em menos de 15 segundos.2. Os 5 Pilares de Registro Ativo (estrutura definitiva)Pilar 1 – Arquitetura e Regularidade do Sono (1x pela manhã)
+Horário em que foi dormir
+Horário em que acordou
+Sensação de descanso / necessidade percebida de sono (escala 1–5)
+Pilar 2 – Energia, Ativação e Valência do Humor (1x ou 2x ao dia)
+Humor / Valência (1–5)
+Energia (nível de energia física/disponibilidade) (1–5)
+Agitação / Ativação (inquietação interna, nervosismo, sensação de estar acelerado) (1–5)
+Pilar 3 – Pensamentos e Cognição (1x à noite)
+Velocidade dos pensamentos (lentos ←→ muito rápidos) (1–5)
+Ruminação / preocupação / mente “presa” (1–5)
+Dificuldade de concentração / foco (1–5)
+Pilar 4 – Comportamento, Sociabilidade e Fricção Executiva (1x à noite)
+Capacidade de iniciar tarefas (1–5 ou Sim / Parcial / Não)
+Capacidade de concluir atividades / cumprir o essencial do dia (Sim / Parcial / Não)
+Iniciativa e quantidade de projetos/atividades (menor que o normal / normal / maior que o normal)
+Sociabilidade e fala (falou menos / normal / falou muito mais)
+Ocorreu impulsividade ou compulsão? (Sim / Não)
+Se sim → gatilho principal (tédio, frustração, ansiedade, tristeza, busca de estímulo, outro)
+Pilar 5 – Adesão Medicamentosa e Eventos de Ruptura (1x à noite)
+Confirmou o horário da medicação (Sim / Não + horário aproximado opcional)
+Consumo de estimulantes (cafeína, álcool, nicotina, outros) – checklist rápido
+Houve evento estressor agudo significativo? (Sim / Não + tipo opcional)
+3. Dados Passivos (MVP)Coleta passiva básica (com permissão explícita e possibilidade de desativar):
+Passos / atividade motora aproximada
+Tempo de tela e desbloqueios durante a madrugada (quando possível)
+Mobilidade aproximada (tempo em casa ou raio de deslocamento)
+Dados de sono do sistema (quando disponíveis)
+4. Princípios Não Negociáveis
+100% gratuito (apenas ferramentas e tiers gratuitos)
+Local-first (dados ficam no dispositivo por padrão via IndexedDB)
+Privacidade por design
+Linguagem neutra, empática e não estigmatizante (evitar “sintoma”, “doença”, “transtorno” na interface)
+Interface extremamente simples, botões grandes, uma pergunta por vez sempre que possível
+Modo “Pausa” / “Dia de folga” obrigatório
+Todo o conteúdo da interface em português brasileiro
+5. Stack Tecnológica Obrigatória
+Next.js 15 (App Router) + TypeScript
+Tailwind CSS + shadcn/ui
+Lucide React
+Dexie.js (IndexedDB)
+Recharts
+Deploy na Vercel (tier gratuito)
+PWA completa (instalável)
+Preparado para Capacitor no futuro (não implementar agora)
+Sync opcional futuro: Supabase free tier
+6. Funcionalidades do MVP
+Onboarding curto + psicoeducação leve sobre o porquê de cada pilar
+Check-in da Manhã (Pilar 1 + Pilar 2)
+Check-in da Noite (Pilar 2 + Pilar 3 + Pilar 4 + Pilar 5)
+Check-in opcional do meio do dia (apenas Pilar 2)
+Dashboard com resumo do dia + gráficos de tendência (humor × energia × agitação, regularidade do sono, pensamentos, comportamento)
+Histórico completo com filtros
+Exportação de dados em CSV
+Configurações (lembretes, horários, tema, privacidade, modo pausa)
+Notificações locais suaves e configuráveis
+Tela de Modo Pausa
+7. Métricas Locais Obrigatórias
+Regularidade do sono
+Dissociação entre Humor, Energia e Agitação
+Tendência de velocidade de pensamentos e ruminação
+Taxa de conclusão de atividades
+Frequência de impulsividade/compulsão
+Taxa de adesão medicamentosa
+Visões semanais e mensais
+8. Estrutura de PastasTexto/app
+  /(onboarding)
+  /dashboard
+  /check-in
+    /morning
+    /evening
+    /midday
+  /history
+  /settings
+  /export
+/components
+/lib
+  /db
+  /hooks
+  /utils
+  /calculations
+/types9. Ordem de Implementação Obrigatória
+Setup completo do projeto (Next.js + Tailwind + shadcn + Dexie + tipos)
+Schema do banco de dados (Dexie) + funções CRUD
+Componentes de UI reutilizáveis (escalas 1-5, botões grandes, cards)
+Fluxo completo de Check-in da Manhã
+Fluxo completo de Check-in da Noite
+Dashboard com gráficos e métricas
+Histórico + Exportação CSV
+Configurações + Lembretes + Modo Pausa
+Transformação em PWA completa
+Polimento final e textos em português brasileiro
+10. Entregáveis
+Código completo e funcional
+README.md detalhado (setup, deploy e decisões técnicas)
+Schema do banco documentado
+Lista de decisões importantes tomadas

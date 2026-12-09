@@ -1,0 +1,20 @@
+# dependências e builds
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# configuração local do assistente (pode conter permissões/segredos locais)
+.claude/settings.local.json
+
+# variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# sistema
+.DS_Store
+Thumbs.db
+*.log
