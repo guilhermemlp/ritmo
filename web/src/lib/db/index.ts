@@ -3,7 +3,6 @@
  * Um check-in por (date, slot). Restauração valida TUDO antes de apagar qualquer coisa.
  */
 import Dexie, { type Table } from 'dexie';
-import { z } from 'zod';
 import { todayLocal } from '@/lib/dates';
 import type {
   BlockAnswers, BlockKey, CheckIn, DateRange, Episode, Factor, FactorKind, LocalDate, Note, PauseRange, Settings, Slot,
@@ -207,29 +206,6 @@ export async function exportCsv(range: DateRange): Promise<Blob> {
 }
 
 /* --------------------------------- backup --------------------------------- */
-const rel = z.number().int().min(1).max(5);
-const slotZ = z.enum(['morning', 'midday', 'evening']);
-const checkInZ = z.object({
-  id: z.string().min(1), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), slot: slotZ, status: z.enum(['draft', 'complete']),
-  createdAt: z.string(), updatedAt: z.string(), durationSec: z.number().optional(), answers: z.record(z.unknown()),
-});
-const episodeZ = z.object({
-  id: z.string().min(1), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), occurredAt: z.string(), urgency: rel,
-  before: z.array(z.string()), sought: z.string().optional(), outcome: z.enum(['completed', 'interrupted', 'not_completed']).optional(),
-  after: z.string().optional(), noteId: z.string().optional(),
-});
-const noteZ = z.object({
-  id: z.string().min(1), date: z.string(), createdAt: z.string(), updatedAt: z.string(), title: z.string(), text: z.string(),
-  mood: rel.optional(), tags: z.array(z.string()), pinned: z.boolean(),
-});
-const factorZ = z.object({ id: z.string().min(1), kind: z.enum(['substance', 'trigger', 'activity', 'tag']), label: z.string(), active: z.boolean() });
-const pauseZ = z.object({ id: z.string().min(1), startDate: z.string(), endDate: z.string().optional(), createdAt: z.string() });
-const backupZ = z.object({
-  app: z.literal('ritmo'), formatVersion: z.number().int(), schemaVersion: z.number().int(), exportedAt: z.string(),
-  settings: z.object({ id: z.literal('singleton') }).passthrough(),
-  checkIns: z.array(checkInZ), episodes: z.array(episodeZ), notes: z.array(noteZ), factors: z.array(factorZ), pauses: z.array(pauseZ),
-});
-
 export interface RestoreReport { checkIns: number; episodes: number; notes: number; factors: number; pauses: number }
 
 export async function createBackup(): Promise<Blob> {
@@ -244,7 +220,8 @@ export async function createBackup(): Promise<Blob> {
 export async function restoreBackup(text: string): Promise<RestoreReport> {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { throw new RitmoError('BACKUP_INVALID', 'Este arquivo não é um backup do Ritmo.'); }
-  const head = z.object({ app: z.literal('ritmo'), formatVersion: z.number() }).safeParse(raw);
+  const { backupHeadZ, backupZ } = await import('./backup-schema');
+  const head = backupHeadZ.safeParse(raw);
   if (!head.success) throw new RitmoError('BACKUP_INVALID', 'Este arquivo não é um backup do Ritmo.');
   if (head.data.formatVersion > BACKUP_FORMAT_VERSION) throw new RitmoError('BACKUP_VERSION', 'Este backup é de uma versão mais nova do Ritmo.');
   const parsed = backupZ.safeParse(raw);
