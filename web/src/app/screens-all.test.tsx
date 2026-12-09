@@ -243,3 +243,94 @@ describe('telas de análise com dados de exemplo', () => {
     expect(document.body.textContent ?? '').not.toMatch(FORBIDDEN);
   });
 });
+
+describe('/ajustes/dados — backup, restauração e exportação', () => {
+  const abrir = (): void => { at('/ajustes/dados'); params.current = { secao: 'dados' }; renderInShell(<SecaoPage />); };
+  const baixados: Blob[] = [];
+
+  beforeEach(() => {
+    baixados.length = 0;
+    URL.createObjectURL = ((b: Blob) => { baixados.push(b); return 'blob:teste'; }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = (() => {}) as typeof URL.revokeObjectURL;
+    HTMLAnchorElement.prototype.click = () => {};
+  });
+
+  it('gera o backup e ele restaura os mesmos dados depois de apagar tudo', async () => {
+    await loadSampleData(10);
+    const antes = { ci: await db().checkIns.count(), ep: await db().episodes.count(), nt: await db().notes.count() };
+    abrir();
+    await userEvent.click(await screen.findByRole('button', { name: /Fazer backup/ }));
+    await waitFor(() => expect(baixados).toHaveLength(1));
+    const texto = await baixados[0]!.text();
+
+    const { wipeAll } = await import('@/lib/db');
+    await wipeAll();
+    expect(await db().checkIns.count()).toBe(0);
+
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File([texto], 'backup.json', { type: 'application/json' }));
+    await waitFor(async () => expect(await db().checkIns.count()).toBe(antes.ci));
+    expect(await db().episodes.count()).toBe(antes.ep);
+    expect(await db().notes.count()).toBe(antes.nt);
+  });
+
+  it('um arquivo que não é backup não altera nada', async () => {
+    await loadSampleData(5);
+    const antes = await db().checkIns.count();
+    abrir();
+    await screen.findByRole('button', { name: /Fazer backup/ });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(['{"qualquer":"coisa"}'], 'x.json', { type: 'application/json' }));
+    expect(await screen.findByText(/não é um backup do Ritmo/)).toBeInTheDocument();
+    expect(await db().checkIns.count()).toBe(antes);
+  });
+
+  it('exporta o CSV com o cabeçalho e uma linha por registro', async () => {
+    await loadSampleData(5);
+    abrir();
+    await userEvent.click(await screen.findByRole('button', { name: /Exportar CSV/ }));
+    await waitFor(() => expect(baixados).toHaveLength(1));
+    const linhas = (await baixados[0]!.text()).split('\r\n');
+    expect(linhas.length).toBeGreaterThan(5);
+    expect(linhas[0]).toContain(';');
+  });
+});
+
+describe('atalhos de teclado (tela larga)', () => {
+  const larga = (): void => {
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('960'), media: q, onchange: null, addEventListener: () => {}, removeEventListener: () => {},
+      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+  };
+
+  it('C abre o check-in e N abre uma nota nova', async () => {
+    larga();
+    at('/ajustes');
+    renderInShell(<AjustesPage />);
+    await screen.findByRole('heading', { name: 'Ajustes' });
+    await userEvent.keyboard('c');
+    expect(nav.push).toHaveBeenCalledWith('/check-in');
+    await userEvent.keyboard('n');
+    expect(nav.push).toHaveBeenCalledWith('/caderno?nova=1');
+  });
+
+  it('não dispara enquanto a pessoa digita num campo', async () => {
+    larga();
+    at('/caderno', 'nova=1');
+    renderInShell(<CadernoPage />);
+    await userEvent.type(await screen.findByLabelText('Texto da nota'), 'cnec');
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it('E abre o registro de episódio e Esc fecha', async () => {
+    larga();
+    at('/ajustes');
+    renderInShell(<AjustesPage />);
+    await screen.findByRole('heading', { name: 'Ajustes' });
+    await userEvent.keyboard('e');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 2000 });
+  });
+});
