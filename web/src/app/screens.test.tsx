@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
-import { getCheckIn, updateSettings } from '@/lib/db';
+import { getCheckIn, getSettings, updateSettings } from '@/lib/db';
 import { todayLocal } from '@/lib/dates';
+import { COPY } from '@/lib/copy/pt-BR';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => nav,
@@ -76,5 +77,68 @@ describe('/onboarding', () => {
     renderInShell(<OnboardingPage />);
     expect(await screen.findByRole('heading')).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+});
+
+describe('/onboarding — fluxo completo', () => {
+  const abrir = (): void => { route.path = '/onboarding'; renderInShell(<OnboardingPage />); };
+
+  it('percorre as 4 introduções, aceita a privacidade e conclui com PIN e modo completo', async () => {
+    abrir();
+    for (const t of ['Um minuto por dia', 'Veja seu próprio ritmo', 'Os momentos difíceis também contam', 'Tudo fica com você']) {
+      expect(await screen.findByRole('heading', { name: t })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: t === 'Tudo fica com você' ? 'Começar' : 'Continuar' }));
+    }
+    expect(await screen.findByRole('heading', { name: 'Seus dados, só seus' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Entendi e concordo' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Completo/ }));
+    await userEvent.type(screen.getByRole('textbox'), '2468');
+    await userEvent.click(screen.getByRole('button', { name: /Ir para o/ }));
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/hoje'));
+    const s = await getSettings();
+    expect(s.onboardingDone).toBe(true);
+    expect(s.mode).toBe('complete');
+    expect(s.consentAt).toBeTruthy();
+    expect(s.privacy.pinHash).toBeTruthy();
+    expect(s.privacy.pinHash).not.toContain('2468');
+    expect(sessionStorage.getItem('ritmo-unlocked')).toBe('1');
+  });
+
+  it('"Pular" vai direto à privacidade, que não dá para pular', async () => {
+    abrir();
+    await userEvent.click(await screen.findByRole('button', { name: 'Pular' }));
+    expect(await screen.findByRole('heading', { name: 'Seus dados, só seus' })).toBeInTheDocument();
+    expect((await getSettings()).onboardingDone).toBe(false);
+  });
+});
+
+describe('/check-in — concluir', () => {
+  it('salvar sem responder nada ainda conclui (nenhum bloco é obrigatório)', async () => {
+    await updateSettings({ onboardingDone: true });
+    route.path = '/check-in';
+    route.search = 'slot=evening';
+    renderInShell(<CheckInPage />);
+    await screen.findAllByRole('radio');
+    await userEvent.click(screen.getByRole('button', { name: COPY.checkIn.save }));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/hoje'));
+    expect((await getCheckIn(todayLocal(), 'evening'))?.status).toBe('complete');
+  });
+
+  it('responder e salvar deixa o registro concluído, e /hoje passa a mostrá-lo', async () => {
+    await updateSettings({ onboardingDone: true });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 10, 20, 0));
+    route.path = '/check-in';
+    route.search = 'slot=evening';
+    const { unmount } = renderInShell(<CheckInPage />);
+    await userEvent.click((await screen.findAllByRole('radio'))[1]!);
+    await userEvent.click(screen.getByRole('button', { name: COPY.checkIn.save }));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/hoje'));
+    expect((await getCheckIn(todayLocal(), 'evening'))?.status).toBe('complete');
+    unmount();
+    route.path = '/hoje'; route.search = '';
+    renderInShell(<HojePage />);
+    expect(await screen.findByText('Registro concluído.')).toBeInTheDocument();
+    vi.useRealTimers();
   });
 });
