@@ -1,0 +1,76 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { ReactNode } from 'react';
+import { COPY } from '@/lib/copy/pt-BR';
+import { parseLocal } from '@/lib/dates';
+import { db } from '@/lib/db';
+import { Icon, pad } from '@/components/ui';
+import type { Slot } from '@/types';
+
+const SLOT: Record<Slot, string> = { morning: 'Manhã', midday: 'Meio do dia', evening: 'Noite' };
+const REL = COPY.scale.labels;
+const w = (v: number | undefined): string => (v === undefined ? '—' : (REL[v - 1] ?? '—'));
+const yn = (v: boolean | undefined): string => (v === undefined ? '—' : v ? 'sim' : 'não');
+
+export default function DiaPage(): ReactNode {
+  const router = useRouter();
+  const { date } = useParams<{ date: string }>();
+  const data = useLiveQuery(async () => ({
+    cis: await db().checkIns.where('date').equals(date).toArray(),
+    eps: await db().episodes.where('date').equals(date).toArray(),
+    notes: (await db().notes.toArray()).filter((n) => n.date === date),
+  }), [date]);
+  if (!data) return <div aria-busy="true" />;
+  const label = parseLocal(date).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase());
+  const order: Slot[] = ['morning', 'midday', 'evening'];
+  const cis = order.map((s) => data.cis.find((c) => c.slot === s)).filter((c) => c !== undefined);
+  const sleep = cis.map((c) => c.answers.sleep).find((s) => s?.bedtime);
+  const ev = cis.find((c) => c.slot === 'evening')?.answers;
+
+  return (
+    <>
+      <div className="hdr"><div className="row"><button className="ib" aria-label="Voltar" onClick={() => router.push('/historico')} style={{ marginLeft: -10 }}><Icon n="left" s={24} /></button><div className="eyebrow">Dia</div></div></div>
+      <h1 className="title-lg">{label}</h1>
+
+      {cis.length === 0 && data.eps.length === 0 && <div className="card flat" style={{ marginTop: 16 }}><p className="sub">Nenhum registro neste dia.</p></div>}
+      {sleep && <div className="card night" style={{ marginTop: 16 }}><div className="eyebrow">Sono</div><div className="row between" style={{ marginTop: 6 }}><b style={{ font: '500 1.5rem var(--serif)' }}>{sleep.bedtime} → {sleep.wakeTime}</b><span className="muted">descanso {w(sleep.rest)}</span></div></div>}
+      {cis.length > 0 && (
+        <div className="card" style={{ marginTop: 12 }}>
+          <div className="eyebrow" style={{ marginBottom: 4 }}>Humor, energia e agitação</div>
+          {cis.map((c) => (
+            <div key={c.id} className="row between" style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
+              <b>{SLOT[c.slot]}</b><span className="muted">Humor {w(c.answers.mood?.value)} · Energia {w(c.answers.energy?.energy)} · Agitação {w(c.answers.energy?.agitation)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {ev && (
+        <div className="card" style={{ marginTop: 12 }}><div className="eyebrow">Pensamentos e rotina</div>
+          <p className="sub" style={{ marginTop: 6 }}>Velocidade {w(ev.cognition?.speed)} · mente presa {w(ev.cognition?.rumination)}.<br />
+            Cumpriu o essencial: {ev.behavior?.completion === 'yes' ? 'sim' : ev.behavior?.completion === 'partial' ? 'em parte' : ev.behavior?.completion === 'no' ? 'não' : '—'}. Medicação: {yn(ev.routine?.medTaken)}. Exercício: {yn(ev.routine?.exercised)}. Evento estressante: {yn(ev.routine?.stressor)}.</p></div>
+      )}
+      {data.eps.length > 0 && (
+        <>
+          <div className="sec"><h2>Episódios</h2></div>
+          {data.eps.map((e) => (
+            <div key={e.id} className="card warm" style={{ marginBottom: 10 }}>
+              <div className="row between"><b>{pad(new Date(e.occurredAt).getHours())}:{pad(new Date(e.occurredAt).getMinutes())} · urgência {e.urgency}/5</b>{e.outcome && <span className="badge s">{({ completed: 'Concluí', interrupted: 'Interrompi', not_completed: 'Não concluí' })[e.outcome]}</span>}</div>
+              <p className="sub" style={{ marginTop: 6 }}>Antes: {e.before.join(', ') || 'não informado'}.<br />Buscava: {e.sought ?? '—'}. Depois: {e.after ?? '—'}.</p>
+            </div>
+          ))}
+        </>
+      )}
+      {data.notes.length > 0 && (
+        <>
+          <div className="sec"><h2>Caderno</h2></div>
+          {data.notes.map((n) => <Link key={n.id} className="ncard" href={`/caderno?id=${n.id}`}><h3>{n.title || 'Sem título'}</h3><p className="clamp">{n.text}</p></Link>)}
+        </>
+      )}
+      <div style={{ height: 14 }} />
+      <Link className="btn ghost" href="/caderno?nova=1"><Icon n="book" s={18} /> Escrever uma nota</Link>
+    </>
+  );
+}

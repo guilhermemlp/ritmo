@@ -1,0 +1,190 @@
+'use client';
+/** Registro de episódio em 1 toque, detalhes opcionais e ferramentas do momento (respirar, deixar passar, lista, apoio). */
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Bars, Icon, pad } from '@/components/ui';
+import { useUi } from '@/components/AppShell';
+import { addEpisode, removeEpisode, updateEpisode } from '@/lib/db';
+import { useFactors, useSettings } from '@/lib/hooks';
+import type { Episode, Scale5 } from '@/types';
+
+const BEFORE = ['Cansado', 'Acelerado', 'Irritado', 'Entediado', 'Sozinho', 'Em conflito', 'Ansioso', 'Estímulo à mão', 'Sensação de urgência'];
+const SOUGHT = ['Validação', 'Alívio de tensão', 'Fuga do tédio', 'Conexão', 'Excitação', 'Regular humor ou energia'];
+const OUTCOMES: [string, NonNullable<Episode['outcome']>][] = [['Concluí como queria', 'completed'], ['Interrompi', 'interrupted'], ['Não consegui concluir', 'not_completed']];
+const AFTER = ['Alívio', 'Vazio', 'Indiferente', 'Outro'];
+const URG = ['Leve', 'Moderada', 'Forte', 'Muito forte', 'Intensa'];
+
+type Step = 'urg' | 'detail' | 'saved' | 'menu' | 'breath' | 'timer' | 'list' | 'support';
+
+function Head({ title, sub, onClose }: { title: string; sub?: string; onClose: () => void }): ReactNode {
+  return (
+    <>
+      <div className="grab" />
+      <div className="row between" style={{ marginBottom: 6 }}>
+        <div><div className="eyebrow">{sub ?? 'Episódio'}</div><h2 className="title">{title}</h2></div>
+        <button className="ib" onClick={onClose} aria-label="Fechar" style={{ marginRight: -8 }}><Icon n="x" s={22} /></button>
+      </div>
+    </>
+  );
+}
+
+export function EpisodeSheet({ onClose }: { onClose: () => void }): ReactNode {
+  const router = useRouter();
+  const { toast } = useUi();
+  const { settings } = useSettings();
+  const factors = useFactors();
+  const [step, setStep] = useState<Step>('urg');
+  const [urg, setUrg] = useState<Scale5>(3);
+  const [when, setWhen] = useState(0);
+  const [before, setBefore] = useState<string[]>([]);
+  const [sought, setSought] = useState<string | undefined>();
+  const [outcome, setOutcome] = useState<Episode['outcome']>();
+  const [after, setAfter] = useState<string | undefined>();
+  const [saved, setSaved] = useState<Episode | null>(null);
+
+  const triggers = (factors ?? []).filter((f) => f.kind === 'trigger' && f.active).map((f) => f.label);
+
+  const save = async (): Promise<void> => {
+    const at = new Date();
+    if (when === 1) at.setHours(at.getHours() - 1); else if (when === 2) at.setHours(15, 0, 0, 0);
+    const ep = await addEpisode({ occurredAt: at.toISOString(), urgency: urg, before, sought, outcome, after });
+    setSaved(ep); setStep('saved');
+  };
+  const toggle = (arr: string[], v: string): string[] => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+  const back = <button className="btn ghost" onClick={() => setStep(saved ? 'saved' : 'menu')}>Voltar</button>;
+
+  /* ferramentas */
+  const [left, setLeft] = useState(600);
+  const [running, setRunning] = useState(false);
+  const iv = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  useEffect(() => () => clearInterval(iv.current), []);
+  useEffect(() => { if (!running) return; iv.current = setInterval(() => setLeft((l) => (l <= 1 ? (setRunning(false), 0) : l - 1)), 1000); return () => clearInterval(iv.current); }, [running]);
+  const [breath, setBreath] = useState('Inspire');
+  useEffect(() => { if (step !== 'breath') return; setBreath('Inspire'); let i = 0; const t = setInterval(() => { i++; setBreath(i % 2 ? 'Solte' : 'Inspire'); }, 5000); return () => clearInterval(t); }, [step]);
+
+  if (step === 'urg') return (
+    <>
+      <Head title="Registrar agora" onClose={onClose} />
+      <p className="sub">Leva poucos segundos. Os detalhes são opcionais e você pode completar depois.</p>
+      <div className="sect">Quão forte foi a urgência?</div>
+      <div className="lv" role="radiogroup" aria-label="Intensidade da urgência">
+        {([1, 2, 3, 4, 5] as const).map((v) => (
+          <button key={v} role="radio" aria-checked={urg === v} className={urg === v ? 'sel' : ''} aria-label={URG[v - 1]} onClick={() => setUrg(v)}><Bars v={v} /><span>{v}</span></button>
+        ))}
+      </div>
+      <div className="pick" style={{ marginTop: 8 }}>{URG[urg - 1]}</div>
+      <div className="sect">Quando</div>
+      <div className="seg" role="radiogroup" aria-label="Quando">
+        {['Agora', 'Há 1 hora', 'Mais cedo hoje'].map((t, i) => <button key={t} className={when === i ? 'on' : ''} onClick={() => setWhen(i)}>{t}</button>)}
+      </div>
+      <div style={{ height: 18 }} />
+      <button className="btn warm" onClick={() => void save()}>Salvar</button>
+      <button className="btn" onClick={() => setStep('detail')}>Adicionar detalhes</button>
+      <button className="btn ghost" onClick={() => setStep('menu')}><Icon n="wind" s={18} /> Só quero respirar um pouco</button>
+    </>
+  );
+
+  if (step === 'detail') {
+    const chips = (list: string[], sel: (v: string) => boolean, on: (v: string) => void): ReactNode => (
+      <div className="chips">{list.map((o) => <button key={o} className={`chip sm ${sel(o) ? 'sel' : ''}`} aria-pressed={sel(o)} onClick={() => on(o)}>{o}</button>)}</div>
+    );
+    return (
+      <>
+        <Head title="Detalhes" onClose={onClose} />
+        <p className="sub">Tudo opcional. Escolha só o que fizer sentido agora.</p>
+        <div className="sect">Como eu estava antes</div>{chips([...BEFORE, ...triggers], (v) => before.includes(v), (v) => setBefore(toggle(before, v)))}
+        <div className="sect">O que eu buscava</div>{chips(SOUGHT, (v) => sought === v, (v) => setSought(sought === v ? undefined : v))}
+        <div className="sect">Como terminou</div>{chips(OUTCOMES.map((o) => o[0]), (v) => OUTCOMES.find((o) => o[0] === v)?.[1] === outcome, (v) => { const o = OUTCOMES.find((x) => x[0] === v)![1]; setOutcome(outcome === o ? undefined : o); })}
+        <div className="sect">Depois</div>{chips(AFTER, (v) => after === v, (v) => setAfter(after === v ? undefined : v))}
+        <div style={{ height: 16 }} />
+        <button className="btn warm" onClick={() => void save()}>Salvar episódio</button>
+        <p className="note" style={{ textAlign: 'center', marginTop: 10 }}>Para escrever mais, use o Caderno.</p>
+      </>
+    );
+  }
+
+  if (step === 'saved') return (
+    <>
+      <Head title="Episódio salvo" sub="Registrado" onClose={onClose} />
+      <div className="card tint" style={{ marginBottom: 14 }}>
+        <div className="row"><span className="li" style={{ width: 'auto', padding: 0, minHeight: 0 }}><span className="bub"><Icon n="check" s={20} /></span></span><div><b>Tudo certo.</b><div className="sub">Registrar já é um passo. Sem julgamento.</div></div></div>
+      </div>
+      <div className="eyebrow" style={{ marginBottom: 8 }}>Se quiser, um momento para você</div>
+      <div className="list">
+        <button className="li" onClick={() => setStep('breath')}><span className="bub"><Icon n="wind" s={20} /></span><span className="grow"><b>Respirar por 1 minuto</b><small>Guiado, no seu ritmo</small></span><Icon n="right" s={18} /></button>
+        <button className="li" onClick={() => { setLeft(600); setRunning(false); setStep('timer'); }}><span className="bub n"><Icon n="timer" s={20} /></span><span className="grow"><b>Deixar o impulso passar</b><small>10 minutos, com contagem</small></span><Icon n="right" s={18} /></button>
+        <button className="li" onClick={() => setStep('list')}><span className="bub y"><Icon n="list" s={20} /></span><span className="grow"><b>Minha lista do que ajuda</b><small>{settings.coping.length} itens seus</small></span><Icon n="right" s={18} /></button>
+        <button className="li" onClick={() => setStep('support')}><span className="bub s"><Icon n="heart" s={20} /></span><span className="grow"><b>Contato de apoio</b><small>{settings.support?.name ?? 'Não definido'}</small></span><Icon n="right" s={18} /></button>
+        <button className="li" onClick={() => { onClose(); router.push('/caderno?nova=1'); }}><span className="bub"><Icon n="book" s={20} /></span><span className="grow"><b>Escrever sobre isso</b><small>No seu caderno, sem pressa</small></span><Icon n="right" s={18} /></button>
+      </div>
+      <div style={{ height: 14 }} />
+      <button className="btn ghost" onClick={async () => { if (saved) await removeEpisode(saved.id); onClose(); toast('Episódio desfeito.'); }}>Desfazer</button>
+      <button className="btn" onClick={onClose}>Concluir</button>
+    </>
+  );
+
+  if (step === 'menu') return (
+    <>
+      <Head title="Um momento" sub="Para você" onClose={onClose} />
+      <div className="list">
+        <button className="li" onClick={() => setStep('breath')}><span className="bub"><Icon n="wind" s={20} /></span><span className="grow"><b>Respirar por 1 minuto</b></span><Icon n="right" s={18} /></button>
+        <button className="li" onClick={() => { setLeft(600); setRunning(false); setStep('timer'); }}><span className="bub n"><Icon n="timer" s={20} /></span><span className="grow"><b>Deixar o impulso passar</b></span><Icon n="right" s={18} /></button>
+        <button className="li" onClick={() => setStep('list')}><span className="bub y"><Icon n="list" s={20} /></span><span className="grow"><b>Minha lista do que ajuda</b></span><Icon n="right" s={18} /></button>
+        <button className="li" onClick={() => setStep('support')}><span className="bub s"><Icon n="heart" s={20} /></span><span className="grow"><b>Contato de apoio</b></span><Icon n="right" s={18} /></button>
+      </div>
+      <div style={{ height: 12 }} />
+      <button className="btn ghost" onClick={() => setStep('urg')}>Voltar</button>
+    </>
+  );
+
+  if (step === 'breath') return (
+    <>
+      <Head title="Respirar" sub="1 minuto" onClose={onClose} />
+      <div className="breath" aria-label="Círculo de respiração: expande ao inspirar e contrai ao soltar"><i /><span>{breath}</span></div>
+      <p className="sub" style={{ textAlign: 'center' }}>Inspire pelo nariz e solte devagar.</p>
+      {back}
+    </>
+  );
+
+  if (step === 'timer') return (
+    <>
+      <Head title="Deixar passar" sub="10 minutos" onClose={onClose} />
+      <div className="tring">
+        <svg width="200" height="200" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="88" fill="none" stroke="var(--line)" strokeWidth="10" />
+          <circle cx="100" cy="100" r="88" fill="none" stroke="var(--accent)" strokeWidth="10" strokeLinecap="round" strokeDasharray="553" strokeDashoffset={553 * (1 - left / 600)} transform="rotate(-90 100 100)" style={{ transition: 'stroke-dashoffset 1s linear' }} />
+        </svg>
+        <div className="t">{pad(Math.floor(left / 60))}:{pad(left % 60)}</div>
+      </div>
+      <p className="sub" style={{ textAlign: 'center' }}>Impulsos costumam subir, chegar ao pico e descer. Você só precisa observar.</p>
+      <button className="btn primary" onClick={() => setRunning((r) => !r)}>{left === 0 ? 'Concluído' : running ? 'Pausar' : left < 600 ? 'Continuar' : 'Começar'}</button>
+      {back}
+    </>
+  );
+
+  if (step === 'list') return (
+    <>
+      <Head title="Minha lista" sub="O que costuma ajudar" onClose={onClose} />
+      {settings.coping.length ? (
+        <div className="list">{settings.coping.map((c) => <div className="li" key={c}><span className="bub y"><Icon n="check" s={18} /></span><span className="grow">{c}</span></div>)}</div>
+      ) : <div className="card flat"><p className="sub">Você ainda não escreveu a sua lista. Em Ajustes → Minha lista do que ajuda.</p></div>}
+      <p className="note" style={{ marginTop: 10 }}>Escrita por você. O Ritmo não sugere condutas.</p>
+      {back}
+    </>
+  );
+
+  return (
+    <>
+      <Head title="Contato de apoio" sub="Pessoa de confiança" onClose={onClose} />
+      {settings.support ? (
+        <>
+          <div className="card"><div className="row"><span className="li" style={{ width: 'auto', padding: 0, minHeight: 0 }}><span className="bub s"><Icon n="heart" s={20} /></span></span><div><b>{settings.support.name}</b><div className="sub">{settings.support.phone}</div></div></div></div>
+          <div style={{ height: 12 }} />
+          <a className="btn warm" href={`tel:${settings.support.phone.replace(/\s/g, '')}`} style={{ textDecoration: 'none' }}><Icon n="phone" s={18} /> Ligar</a>
+        </>
+      ) : <div className="card flat"><p className="sub">Defina alguém de confiança em Ajustes → Contato de apoio.</p></div>}
+      <div className="banner" style={{ marginTop: 14 }}><Icon n="info" s={20} /><span>Em sofrimento intenso, o CVV atende 24 h pelo <b>188</b>, gratuito.</span></div>
+      {back}
+    </>
+  );
+}

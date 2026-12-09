@@ -1,0 +1,119 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { sleepRegularity } from '@/lib/calculations';
+import { COPY } from '@/lib/copy/pt-BR';
+import { addDays, todayLocal } from '@/lib/dates';
+import { db, endPause, persistStorage } from '@/lib/db';
+import { useDays, useNotes } from '@/lib/hooks';
+import { Dial, Icon, Spark, fmtDur, toHours } from '@/components/ui';
+import type { DayRecord, Slot } from '@/types';
+
+const REL = COPY.scale.labels;
+const word = (v: number | undefined): string => (v === undefined ? '—' : (REL[Math.min(5, Math.max(1, Math.round(v))) - 1] ?? '—'));
+const slotFor = (h: number): Slot => (h < 12 ? 'morning' : h >= 18 ? 'evening' : 'midday');
+const NAME: Record<Slot, string> = { morning: COPY.home.checkInMorning, midday: COPY.home.checkInMidday, evening: COPY.home.checkInEvening };
+const lastOf = (days: DayRecord[], k: 'mood' | 'energy' | 'agitation'): number | undefined => [...days].reverse().find((d) => d[k] !== undefined)?.[k];
+
+export default function HojePage(): ReactNode {
+  const days = useDays(30);
+  const notes = useNotes();
+  const today = todayLocal();
+  const cis = useLiveQuery(() => db().checkIns.where('date').equals(todayLocal()).toArray(), []);
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => { setNow(new Date()); void persistStorage(); const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t); }, []);
+  if (!days || !cis || !notes || !now) return <div aria-busy="true" />;
+
+  const hf = now.getHours() + now.getMinutes() / 60;
+  const next = slotFor(now.getHours());
+  const cur = cis.find((c) => c.slot === next);
+  const doneSlot = (s: Slot): boolean => cis.some((c) => c.slot === s && c.status === 'complete');
+  const doneN = (['morning', 'midday', 'evening'] as Slot[]).filter(doneSlot).length;
+  const withSleep = [...days].reverse().find((d) => d.bedtime && d.wakeTime);
+  const bed = toHours(withSleep?.bedtime, 23), wake = toHours(withSleep?.wakeTime, 7);
+  const dur = withSleep?.sleepHours ?? (wake + 24 - bed) % 24;
+  const paused = days[days.length - 1]?.paused ?? false;
+  const marks = [{ h: wake + 0.7, done: doneSlot('morning') }, { h: 13, done: doneSlot('midday') }, { h: 21.5, done: doneSlot('evening') }];
+  const reg = sleepRegularity(days.slice(-7));
+  const last = [...notes].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const greet = now.getHours() < 5 ? COPY.greet.night : now.getHours() < 12 ? COPY.greet.morning : now.getHours() < 18 ? COPY.greet.afternoon : COPY.greet.evening;
+  const dateLabel = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const resume = async (): Promise<void> => {
+    for (const p of (await db().pauses.toArray()).filter((x) => x.endDate === undefined || x.endDate >= today)) await endPause(p.id, addDays(today, -1));
+  };
+  const series = (k: 'mood' | 'energy' | 'agitation'): (number | undefined)[] => days.slice(-7).map((d) => d[k]);
+
+  let main: ReactNode;
+  if (paused) main = (<><div className="card tint"><div className="row"><span className="li" style={{ width: 'auto', padding: 0, minHeight: 0 }}><span className="bub"><Icon n="pause" s={20} /></span></span><div><b>{COPY.home.paused}</b><div className="sub">Esses dias não entram nas médias.</div></div></div></div><button className="btn primary" style={{ marginTop: 12 }} onClick={() => void resume()}>Voltar ao {COPY.app.name}</button></>);
+  else if (cur?.status === 'draft') main = (<><div className="card"><div className="eyebrow">Rascunho</div><h2 className="title" style={{ margin: '6px 0' }}>Você parou no meio.</h2><p className="sub">Quer continuar de onde parou?</p></div><Link className="btn primary" style={{ marginTop: 12 }} href={`/check-in?slot=${next}`}>{COPY.home.continue}</Link></>);
+  else if (cur?.status === 'complete') main = (<div className="card tint"><div className="row"><span className="li" style={{ width: 'auto', padding: 0, minHeight: 0 }}><span className="bub"><Icon n="check" s={20} /></span></span><div><b>Registro concluído.</b><div className="sub">Você pode ajustar se quiser.</div></div></div></div>);
+  else main = (<><div className="card"><div className="row between"><span className="eyebrow">Próximo</span><span className={`badge ${next === 'evening' ? 'n' : next === 'midday' ? 'y' : ''}`}>{next === 'midday' ? 'opcional' : 'cerca de 1 min'}</span></div><h2 className="title" style={{ margin: '8px 0 2px' }}>{NAME[next]}</h2><p className="sub">{next === 'morning' ? 'Sono, humor e energia.' : next === 'midday' ? 'Só humor, energia e agitação. Opcional.' : 'Fechando o dia com calma.'}</p></div><Link className="btn primary" style={{ marginTop: 12 }} href={`/check-in?slot=${next}`}>{COPY.home.start}</Link></>);
+
+  return (
+    <>
+      <div className="hdr">
+        <div className="brand"><i />{COPY.app.name}</div>
+        <div className="gl">
+          <Link className="ib" href="/bloqueio" aria-label="Bloquear agora" onClick={() => sessionStorage.removeItem('ritmo-unlocked')}><Icon n="lock" s={21} /></Link>
+          <Link className="ib" href="/ajustes" aria-label="Ajustes"><Icon n="sliders" s={21} /></Link>
+        </div>
+      </div>
+      <div className="eyebrow">{dateLabel.replace(/^./, (c) => c.toUpperCase())}</div>
+      <h1 className="title-lg" style={{ margin: '4px 0 16px' }}>{greet}</h1>
+
+      <div className="cols2 w">
+        <div>
+          <div className="card" style={{ padding: '14px 10px 16px' }}>
+            <Dial size={248} bed={bed} wake={wake} marks={marks} now={hf} label={`Dia em 24 horas. Sono de ${fmtDur(dur)}. ${doneN} de 3 registros feitos.`}>
+              <div className="eyebrow">Hoje</div><div className="num">{doneN}<span style={{ fontSize: '1.1rem', color: 'var(--mute)' }}>/3</span></div><div className="muted">registros</div>
+            </Dial>
+            <div className="legend" style={{ justifyContent: 'center', marginTop: 4 }}>
+              <span><i style={{ borderColor: 'var(--night)' }} />Sono {fmtDur(dur)}</span><span><i style={{ borderColor: 'var(--accent)' }} />Check-ins</span><span><i style={{ borderColor: 'var(--sand)' }} />Agora</span>
+            </div>
+          </div>
+          <div style={{ marginTop: 12 }}>{main}</div>
+        </div>
+        <div>
+          <div className="sec"><h2>Como você está</h2><Link href="/tendencias">Tendências</Link></div>
+          <div className="g3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10 }}>
+            {([['Humor', 'mood', 'var(--accent)'], ['Energia', 'energy', 'var(--sun)'], ['Agitação', 'agitation', 'var(--night)']] as const).map(([t, k, c]) => (
+              <div className="card" key={k} style={{ padding: '14px 12px' }}>
+                <div className="eyebrow" style={{ fontSize: '.62rem' }}>{t}</div>
+                <div style={{ font: '500 1.02rem var(--serif)', margin: '6px 0 8px', minHeight: '2.4em' }}>{word(lastOf(days, k))}</div>
+                <Spark vals={series(k)} color={c} w={86} h={28} />
+              </div>
+            ))}
+          </div>
+
+          {reg.status === 'ok' && (
+            <>
+              <div className="sec"><h2>Para observar</h2></div>
+              <div className="card night"><div className="row" style={{ alignItems: 'flex-start' }}>
+                <span className="li" style={{ width: 'auto', padding: 0, minHeight: 0 }}><span className="bub n"><Icon n="moon" s={20} /></span></span>
+                <div><b>Sono da última semana</b><p className="sub" style={{ marginTop: 2 }}>Sua hora de dormir variou ±{Math.round(reg.value.bedtimeSdMin)} min. Veja se isso coincide com a sua energia.</p>
+                  <Link className="link" style={{ marginTop: 8, display: 'inline-block' }} href="/padroes?aba=explorar">Explorar padrões</Link></div>
+              </div></div>
+            </>
+          )}
+
+          <div className="sec"><h2>Caderno</h2><Link href="/caderno">Abrir</Link></div>
+          <div className="card">
+            <div className="row" style={{ alignItems: 'flex-start', gap: 14 }}>
+              <span className="li" style={{ width: 'auto', padding: 0, minHeight: 0 }}><span className="bub y"><Icon n="book" s={20} /></span></span>
+              <div className="grow">{last ? (<><div className="eyebrow">Última nota · {new Date(last.createdAt).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '')}</div><b style={{ font: '500 1.1rem var(--serif)' }}>{last.title || 'Sem título'}</b><p className="sub clamp" style={{ marginTop: 2 }}>{last.text}</p></>) : <b>{COPY.notebook.empty}</b>}</div>
+            </div>
+            <Link className="btn" style={{ marginTop: 14 }} href="/caderno?nova=1"><Icon n="edit" s={18} /> Escrever no caderno</Link>
+          </div>
+
+          <div className="list" style={{ marginTop: 12 }}>
+            <Link className="li" href="/resumo"><span className="bub y"><Icon n="file" s={20} /></span><span className="grow"><b>Resumo para consulta</b><small>PDF gerado no aparelho</small></span><Icon n="right" s={18} /></Link>
+            {!paused && <Link className="li" href="/pausa"><span className="bub n"><Icon n="pause" s={20} /></span><span className="grow"><b>Hoje é dia de folga</b><small>Pausar lembretes e médias</small></span><Icon n="right" s={18} /></Link>}
+          </div>
+          <p className="note" style={{ marginTop: 16 }}>{COPY.privacy.local}</p>
+        </div>
+      </div>
+    </>
+  );
+}
