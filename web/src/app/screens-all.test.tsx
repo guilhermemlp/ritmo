@@ -117,37 +117,29 @@ describe('/ajustes', () => {
     await waitFor(async () => expect((await getSettings()).mode).toBe('complete'));
   });
 
-  it('medir: mede a chave do sync três vezes e mostra a mediana', async () => {
-    secao('medir');
-    await userEvent.click(await screen.findByRole('button', { name: 'Medir' }));
-    expect(await screen.findByText('Mediana', {}, { timeout: 20000 })).toBeInTheDocument();
-    expect(screen.getAllByText(/^\d+ ms$/)).toHaveLength(4);
-  }, 30000);
-
-  it('sincronização: sem servidor configurado, avisa e não oferece ligar', async () => {
+  it('conta: sem servidor configurado, avisa e os registros seguem no aparelho', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
-    secao('sincronizar');
+    secao('conta');
     expect(await screen.findByText('Indisponível nesta versão')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Ligar sincronização/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Entrar' })).toBeNull();
     vi.unstubAllEnvs();
   });
 
-  it('sincronização: só libera ligar com frase repetida, mínimo de caracteres e consentimento', async () => {
+  it('conta: entrar e criar conta pedem e-mail válido e senha de 8 caracteres', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://exemplo.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_teste');
-    secao('sincronizar');
-    const ligar = await screen.findByRole('button', { name: /Ligar sincronização/ });
-    expect(screen.getByText(/notas do Caderno/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Frase de sincronização'), 'curta');
-    await userEvent.click(screen.getByRole('checkbox'));
-    expect(ligar).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Frase de sincronização'), ' mas agora longa');
-    expect(ligar).toBeDisabled(); // falta repetir
-    await userEvent.type(screen.getByLabelText('Repita a frase'), 'curta mas agora longa');
-    expect(ligar).toBeEnabled();
-    await userEvent.click(screen.getByRole('radio', { name: 'Já uso em outro' }));
-    expect(await screen.findByLabelText('Código de sincronização')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Ligar sincronização/ })).toBeDisabled(); // falta o código
+    secao('conta');
+    const entrar = await screen.findByRole('button', { name: 'Entrar' });
+    expect(entrar).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('E-mail'), 'pessoa@exemplo.com');
+    await userEvent.type(screen.getByLabelText('Senha'), '1234567');
+    expect(entrar).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Senha'), '8');
+    expect(entrar).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Esqueci a senha' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('radio', { name: 'Criar conta' }));
+    expect(await screen.findByRole('button', { name: 'Criar conta' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Esqueci a senha' })).toBeNull();
     vi.unstubAllEnvs();
   });
 

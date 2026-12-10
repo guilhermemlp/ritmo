@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { useUi } from '@/components/AppShell';
@@ -8,6 +9,7 @@ import { COPY } from '@/lib/copy/pt-BR';
 import { updateSettings } from '@/lib/db';
 import { hashPin } from '@/lib/pin';
 import { loadSampleData } from '@/lib/sample';
+import { cloudConfigured } from '@/lib/sync/account';
 
 const CARDS = [
   { t: 'Um minuto por dia', d: 'Registros curtos, de um toque. Sem textos longos e sem cobrança.' },
@@ -61,14 +63,18 @@ export default function OnboardingPage(): ReactNode {
 
   if (step < 4) {
     const c = CARDS[step]!;
+    const d = step === 3 && cloudConfigured()
+      ? 'Seus dados ficam neste aparelho. Se quiser, crie uma conta para mantê-los salvos e vê-los em outros aparelhos. Você exporta, compartilha com quem quiser ou apaga tudo.'
+      : c.d;
     return (
       <div style={{ display: 'flex', flexDirection: 'column', minHeight: 'calc(100dvh - 110px)' }}>
         <div className="hdr"><div className="brand"><i />{brand}</div><button className="link" onClick={() => setStep(4)}>Pular</button></div>
         <div className="hero-art" style={{ flex: 1, alignContent: 'center' }}><Art n={step} /></div>
         <div className="segs" style={{ marginBottom: 22 }}>{[0, 1, 2, 3].map((i) => <i key={i} className={i <= step ? 'dn' : ''}><b /></i>)}</div>
         <h1 className="title-lg" style={{ textWrap: 'balance' }}>{c.t}</h1>
-        <p className="sub" style={{ margin: '12px 0 24px' }}>{c.d}</p>
+        <p className="sub" style={{ margin: '12px 0 24px' }}>{d}</p>
         <button className="btn primary" onClick={() => setStep(step + 1)}>{step < 3 ? 'Continuar' : 'Começar'}</button>
+        {cloudConfigured() && <Link className="btn" href="/ajustes/conta" style={{ marginTop: 8 }}>Já tenho conta: entrar</Link>}
       </div>
     );
   }

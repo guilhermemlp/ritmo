@@ -10,7 +10,7 @@
 | 1. Requisitos | `features.md` (este arquivo) | PROMPT MESTRE | **feito** |
 | 2. Protótipo e telas | `prototype/` (mobile + web ≥ 960 px) + `screens.md` | features.md | **feito** (QA de contraste e responsivo concluído) |
 | 3. Implementação frontend | `contracts.md` (tipos TS, schema Dexie, cálculos) + `web/` | features.md + telas | **feito**: contrato v2; código completo (lint, tipos, 129 testes e build passando) |
-| 4. Implementação backend | Supabase opcional (sync), só após o front estável | contracts.md | **implementado**: motor, tela em Ajustes → Sincronização e sync automático, sincronizando tudo; falta aplicar o schema no Supabase e as variáveis na Vercel (`backend-contracts.md`) |
+| 4. Implementação backend | Supabase opcional (sync), só após o front estável | contracts.md | **implementado**: conta com e-mail e senha (Ajustes → Conta) que salva tudo sozinha e leva aos outros aparelhos (`backend-contracts.md`) |
 
 Regra: cada etapa só começa quando a anterior estiver aprovada. Mudança de requisito volta a este arquivo primeiro.
 

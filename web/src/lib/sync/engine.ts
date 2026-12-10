@@ -1,13 +1,12 @@
 /**
- * Motor do sync opcional (docs/backend-contracts.md §3, §5, §7). Sem UI.
- * Ordem a cada sincronização: pull (aplica o remoto com as regras de merge), depois push da fila.
- * O código de sincronização é o sal (base64). Ele vai junto com a frase para o segundo aparelho.
+ * Motor da conta (docs/backend-contracts.md). O aparelho continua sendo a fonte primária;
+ * a conta guarda uma cópia de tudo e leva os registros para os outros aparelhos.
+ * Cada rodada: lê o que mudou na conta (aplica com as regras de merge) e envia a fila local.
  */
 import {
   db, markOutbox, withRemoteApply, type RecordType, type OutboxEntry,
 } from '@/lib/db';
 import type { CheckIn, Episode, Factor, Note, PauseRange, Settings } from '@/types';
-import { KDF_ITERATIONS, deriveSyncKeys, newSalt, open, seal, type SyncKeys } from './crypto';
 import { lwwWinner, mergeCheckIn, mergeSettings, pickSameSlotWinner, settingsPayload } from './merge';
 import type { OutgoingRow, RemoteRow, SyncTransport } from './transport';
 
@@ -15,84 +14,43 @@ const CHUNK = 200;
 
 export interface SyncReport { pulled: number; pushed: number }
 
-export interface SyncSession {
-  keys: SyncKeys;
-  /** Código de sincronização (sal). Mostrar ao usuário para o segundo aparelho. */
-  code: string;
-}
-
 /**
- * Liga o sync neste aparelho. Com `code`, entra num espaço existente (segundo aparelho).
- * Frase errada não dá erro: abre um espaço vazio, separado. Os dados locais não mudam.
+ * Liga a conta neste aparelho, logo depois do login. Junta os dados do aparelho com os da conta:
+ * nada é apagado. Se a conta já tem ajustes, eles valem (os do aparelho não sobem).
+ * Devolve `hadCloudData` para a tela saber se o aparelho recebeu registros de outro lugar.
  */
-export async function enableSync(
-  passphrase: string,
-  transport: SyncTransport,
-  code?: string,
-  iterations: number = KDF_ITERATIONS,
-): Promise<SyncSession> {
-  const salt = code ?? (await db().syncMeta.get('config'))?.salt ?? newSalt();
-  const keys = await deriveSyncKeys(passphrase, salt, iterations);
-  const joining = code !== undefined;
-  if (joining) await prepareToJoin();
-  await db().syncMeta.put({ key: 'config', enabled: true, salt, cursor: undefined, aes: keys.aes, ownerKey: keys.ownerKey });
-  // Ao entrar num espaço existente, as configurações vêm da nuvem: as deste aparelho não sobem.
-  await queueAllLocal(joining ? ['settings'] : []);
-  try {
-    await syncNow(keys, transport);
-  } catch (err) {
-    await db().syncMeta.update('config', { lastError: errorText(err) });
-    throw err;
-  }
-  return { keys, code: salt };
-}
-
-/**
- * Segundo aparelho sem registros próprios: troca a lista de fatores local pela da nuvem,
- * para não duplicar os fatores padrão criados com ids antigos (aleatórios).
- */
-async function prepareToJoin(): Promise<void> {
+export async function connectAccount(userId: string, email: string | undefined, transport: SyncTransport): Promise<{ hadCloudData: boolean }> {
   const d = db();
+  const remote = await transport.fetchSince();
+  const live = remote.filter((r) => !r.deleted);
+  const cloudHasSettings = live.some((r) => r.recordType === 'settings');
   const own = (await d.checkIns.count()) + (await d.episodes.count()) + (await d.notes.count()) + (await d.pauses.count());
-  if (own === 0) await d.factors.clear();
+  // Aparelho novo, conta com dados: a lista de fatores vem da conta (evita duplicar os padrão).
+  if (own === 0 && live.some((r) => r.recordType === 'factor')) await d.factors.clear();
+  await d.syncMeta.put({ key: 'config', enabled: true, userId, email, cursor: undefined });
+  await queueAllLocal(cloudHasSettings ? ['settings'] : []);
+  await syncNow(transport);
+  return { hadCloudData: live.length > 0 };
 }
 
-/** Sessão guardada neste aparelho (chave não exportável), ou nada se o sync estiver desligado. */
-export async function storedSession(): Promise<SyncSession | undefined> {
-  const cfg = await db().syncMeta.get('config');
-  if (!cfg?.enabled || !cfg.aes || !cfg.ownerKey || !cfg.salt) return undefined;
-  return { keys: { aes: cfg.aes, ownerKey: cfg.ownerKey }, code: cfg.salt };
-}
-
-/** Desliga o sync neste aparelho. Os dados locais e o espaço na nuvem permanecem. */
-export async function disableSync(): Promise<void> {
+/** Sai da conta neste aparelho. Os registros continuam aqui e na conta. */
+export async function disconnectAccount(): Promise<void> {
   await db().transaction('rw', [db().syncMeta, db().outbox], async () => {
-    const cfg = await db().syncMeta.get('config');
-    await db().syncMeta.put({ key: 'config', enabled: false, salt: cfg?.salt, cursor: undefined });
+    await db().syncMeta.put({ key: 'config', enabled: false });
     await db().outbox.clear();
   });
 }
 
-const errorText = (err: unknown): string =>
-  err instanceof Error && (err.name === 'SyncTransportError' || err.name === 'SyncCryptoError')
-    ? err.message
-    : 'Não foi possível sincronizar agora. Tente mais tarde.';
-
-/** Apaga o espelho na nuvem deste espaço. Não toca nos dados locais. */
-export async function deleteRemoteSpace(keys: SyncKeys, transport: SyncTransport): Promise<void> {
-  await transport.deleteAll(keys.ownerKey);
-}
-
-export async function syncNow(keys: SyncKeys, transport: SyncTransport): Promise<SyncReport> {
+export async function syncNow(transport: SyncTransport): Promise<SyncReport> {
   const cfg = await db().syncMeta.get('config');
-  if (!cfg?.enabled) throw new Error('O sync está desligado neste aparelho.');
-  const rows = await transport.fetchSince(keys.ownerKey, cfg.cursor);
+  if (!cfg?.enabled) throw new Error('A conta não está ligada neste aparelho.');
+  const rows = await transport.fetchSince(cfg.cursor);
   let cursor = cfg.cursor;
   for (const row of rows) {
-    await applyRemote(keys, row);
+    await applyRemote(row);
     if (!cursor || row.updatedAt > cursor) cursor = row.updatedAt;
   }
-  const pushed = await pushOutbox(keys, transport);
+  const pushed = await pushOutbox(transport);
   await db().syncMeta.update('config', { cursor, lastSyncAt: new Date().toISOString(), lastError: undefined });
   return { pulled: rows.length, pushed };
 }
@@ -102,11 +60,16 @@ export async function syncNow(keys: SyncKeys, transport: SyncTransport): Promise
 let running: Promise<SyncReport | undefined> | null = null;
 let again = false;
 
+const errorText = (err: unknown): string =>
+  err instanceof Error && err.name === 'SyncTransportError'
+    ? err.message
+    : 'Não foi possível salvar na conta agora. Tento de novo em instantes.';
+
 /**
- * Sincroniza com a sessão guardada, se houver. Chamadas durante uma sincronização
- * não rodam em paralelo: marcam uma nova rodada ao final. Erros ficam em `lastError`.
+ * Sincroniza se a conta estiver ligada. Chamadas durante uma rodada não rodam em paralelo:
+ * marcam outra ao final (no máximo 3). Erros ficam em `lastError` e não derrubam o app.
  */
-export function runStoredSync(transport: SyncTransport): Promise<SyncReport | undefined> {
+export function runSync(getTransport: () => Promise<SyncTransport | null>): Promise<SyncReport | undefined> {
   if (running) { again = true; return running; }
   running = (async () => {
     let report: SyncReport | undefined;
@@ -115,15 +78,15 @@ export function runStoredSync(transport: SyncTransport): Promise<SyncReport | un
       do {
         again = false;
         rounds++;
-        const session = await storedSession();
-        if (!session) return undefined;
+        if (!(await db().syncMeta.get('config'))?.enabled) return undefined;
         try {
-          report = await syncNow(session.keys, transport);
+          const transport = await getTransport();
+          if (!transport) return undefined;
+          report = await syncNow(transport);
         } catch (err) {
           await db().syncMeta.update('config', { lastError: errorText(err) });
           return undefined;
         }
-        // Nova rodada se algo mudou durante esta (no máximo 3, para nunca ficar em laço).
       } while (rounds < 3 && (again || (await db().outbox.count()) > 0));
       return report;
     } finally {
@@ -165,7 +128,7 @@ async function localRecord(type: RecordType, id: string): Promise<unknown | unde
   }
 }
 
-async function pushOutbox(keys: SyncKeys, transport: SyncTransport): Promise<number> {
+async function pushOutbox(transport: SyncTransport): Promise<number> {
   const d = db();
   const entries = (await d.outbox.toArray()).sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
   let pushed = 0;
@@ -177,12 +140,9 @@ async function pushOutbox(keys: SyncKeys, transport: SyncTransport): Promise<num
       const type = e.key.slice(0, sep) as RecordType;
       const id = e.key.slice(sep + 1);
       const value = await localRecord(type, id);
-      if (value === undefined) {
-        rows.push({ ownerKey: keys.ownerKey, recordType: type, recordId: id, deleted: true, iv: '', ciphertext: '' });
-      } else {
-        const sealed = await seal(keys, value, type, id);
-        rows.push({ ownerKey: keys.ownerKey, recordType: type, recordId: id, deleted: false, ...sealed });
-      }
+      rows.push(value === undefined
+        ? { recordType: type, recordId: id, deleted: true, data: null }
+        : { recordType: type, recordId: id, deleted: false, data: value });
     }
     await transport.upsert(rows);
     pushed += rows.length;
@@ -197,10 +157,9 @@ async function pushOutbox(keys: SyncKeys, transport: SyncTransport): Promise<num
 
 /* -------------------------------- recebimento ----------------------------- */
 
-async function applyRemote(keys: SyncKeys, row: RemoteRow): Promise<void> {
+async function applyRemote(row: RemoteRow): Promise<void> {
   if (row.deleted) return applyTombstone(row);
-  const value = await open<unknown>(keys, { iv: row.iv, ciphertext: row.ciphertext }, row.recordType, row.recordId);
-  await withRemoteApply(() => mergeIntoLocal(row.recordType, row.recordId, value));
+  await withRemoteApply(() => mergeIntoLocal(row.recordType, row.recordId, row.data));
 }
 
 const PENDING = (type: RecordType, id: string): string => `${type}:${id}`;
@@ -212,7 +171,7 @@ async function mergeIntoLocal(type: RecordType, id: string, value: unknown): Pro
     case 'settings': {
       const local = await d.settings.get('singleton');
       const remote = value as Settings;
-      if (!local) return void (await d.settings.put(remote));
+      if (!local) return void (await d.settings.put({ ...remote, id: 'singleton' }));
       if (await d.outbox.get(PENDING(type, id))) return; // alteração local ainda não enviada vence
       await d.settings.put(mergeSettings(local, remote));
       return;
@@ -259,22 +218,22 @@ async function mergeCheckInRemote(remote: CheckIn): Promise<void> {
   await d.checkIns.delete(drop.id);
   await d.checkIns.put(merged);
   await markOutbox(PENDING('checkIn', merged.id));
-  await markOutbox(PENDING('checkIn', drop.id)); // envia o tombstone do id descartado
+  await markOutbox(PENDING('checkIn', drop.id)); // envia a exclusão do id descartado
 }
 
 async function applyTombstone(row: RemoteRow): Promise<void> {
   const d = db();
   const key = PENDING(row.recordType, row.recordId);
-  if (row.recordType === 'settings') return; // configurações não são apagadas por sync
+  if (row.recordType === 'settings') return; // ajustes não são apagados pela conta
   const table = tableFor(row.recordType);
   const local = (await table.get(row.recordId)) as { updatedAt?: string } | undefined;
   if (!local) return;
   if (await d.outbox.get(key)) return; // edição local pendente: envia de volta em vez de apagar
-  if (local.updatedAt && local.updatedAt > row.updatedAt) return; // edição local posterior ao apagamento
+  if (local.updatedAt && local.updatedAt > row.updatedAt) return; // edição local posterior à exclusão
   await withRemoteApply(() => table.delete(row.recordId));
 }
 
-function tableFor(type: RecordType): { get: (k: string) => Promise<unknown>; delete: (k: string) => Promise<void> } {
+function tableFor(type: Exclude<RecordType, 'settings'>): { get: (k: string) => Promise<unknown>; delete: (k: string) => Promise<void> } {
   const d = db();
   switch (type) {
     case 'checkIn': return d.checkIns;
@@ -282,6 +241,5 @@ function tableFor(type: RecordType): { get: (k: string) => Promise<unknown>; del
     case 'note': return d.notes;
     case 'factor': return d.factors;
     case 'pause': return d.pauses;
-    case 'settings': return d.settings as unknown as { get: (k: string) => Promise<unknown>; delete: (k: string) => Promise<void> };
   }
 }

@@ -24,10 +24,10 @@ export type RecordType = 'checkIn' | 'episode' | 'note' | 'factor' | 'pause' | '
 export interface OutboxEntry { key: string; queuedAt: ISODateTime }
 /** Estado do sync no aparelho. Fica fora do backup de propósito. */
 export interface SyncConfig {
-  key: 'config'; enabled: boolean; salt?: string; cursor?: string;
-  /** Chave AES não exportável (o IndexedDB guarda o CryptoKey sem expor os bytes). A frase nunca é salva. */
-  aes?: CryptoKey;
-  ownerKey?: string;
+  key: 'config'; enabled: boolean; cursor?: string;
+  /** Conta ligada neste aparelho. A sessão de login fica com o Supabase Auth (localStorage). */
+  userId?: string;
+  email?: string;
   lastSyncAt?: string;
   lastError?: string;
 }

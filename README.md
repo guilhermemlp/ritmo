@@ -1,6 +1,6 @@
 # Ritmo
 
-Diário curto de sono, energia, humor e episódios, para observar o próprio ritmo ao longo do tempo. É um app web instalável (PWA), em português, que funciona offline. **Todos os dados ficam no aparelho**: não há conta, login nem servidor recebendo dados de saúde.
+Diário curto de sono, energia, humor e episódios, para observar o próprio ritmo ao longo do tempo. É um app web instalável (PWA), em português, que funciona offline. Os dados ficam no aparelho. Com uma **conta opcional** (e-mail e senha), tudo o que você registra também fica salvo nela e aparece em qualquer aparelho em que você entrar; o login dura até você sair.
 
 > Uso pessoal e teste. Antes de distribuir para outras pessoas ainda faltam a revisão jurídica (LGPD) e a revisão de linguagem por profissional de saúde mental. Ver [docs/compliance](docs/compliance/README.md).
 
@@ -11,7 +11,7 @@ docs/                  documentação (fonte de verdade do produto)
   features.md          requisitos, decisões, critérios de aceite e status de cada etapa
   screens.md           telas e fluxos
   contracts.md         tipos, banco local, cálculos e formatos de arquivo
-  backend-contracts.md sync opcional cifrado (implementado, desligado)
+  backend-contracts.md conta opcional (login, o que é salvo, merge, configuração)
   compliance/          LGPD, linguagem, acessibilidade e protocolo de teste com pessoas
   prompt-mestre.txt    pedido original do projeto
 prototype/             protótipo navegável em HTML (abrir index.html)
@@ -20,7 +20,7 @@ web/                   o app (Next.js 15, TypeScript, Dexie, Vitest)
   src/components/      AppShell, folha de episódio e componentes visuais
   src/lib/             banco local, cálculos, textos, plataforma e sync
   src/sw/sw.js         service worker (offline), servido com a versão do build
-  supabase/schema.sql  tabela do sync opcional (ainda não aplicada)
+  supabase/schema.sql  tabela da conta (rodar no SQL Editor do Supabase)
 ```
 
 Os caminhos citados dentro dos documentos são relativos à raiz do repositório.

@@ -1,14 +1,15 @@
 'use client';
 /**
- * Sync no app: estado para a tela de Ajustes e sincronização automática.
+ * Conta no app: estado para as telas e salvamento automático.
  * Roda ao abrir o app, ao voltar para ele, ao reconectar, a cada minuto com o app aberto
- * e 2 s depois de cada alteração local. Sem push em segundo plano (backend-contracts.md §7.4).
+ * e 2 s depois de cada alteração local. Sem trabalho em segundo plano com o app fechado.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect } from 'react';
 import { db, type SyncConfig } from '@/lib/db';
-import { runStoredSync } from './engine';
-import { configuredTransport } from './transport';
+import { cloudConfigured, getClient } from './account';
+import { runSync } from './engine';
+import { supabaseTransport, type SyncTransport } from './transport';
 
 export interface SyncStatus { config?: SyncConfig; pending: number }
 
@@ -20,16 +21,26 @@ export function useSyncStatus(): SyncStatus {
   );
 }
 
+/** Transporte com a sessão atual, ou nada se a pessoa não estiver logada. */
+export async function cloudTransport(): Promise<SyncTransport | null> {
+  if (!cloudConfigured()) return null;
+  const client = await getClient();
+  const { data } = await client.auth.getSession();
+  if (!data.session) {
+    await db().syncMeta.update('config', { lastError: 'Sua sessão terminou. Entre de novo em Ajustes → Conta.' });
+    return null;
+  }
+  return supabaseTransport(client, data.session.user.id);
+}
+
 export function useAutoSync(ready: boolean): void {
   const { config, pending } = useSyncStatus();
-  const on = ready && !!config?.enabled;
+  const on = ready && !!config?.enabled && cloudConfigured();
 
   useEffect(() => {
     if (!on) return;
-    const transport = configuredTransport();
-    if (!transport) return;
     const run = (): void => {
-      if (document.visibilityState === 'visible' && navigator.onLine !== false) void runStoredSync(transport);
+      if (document.visibilityState === 'visible' && navigator.onLine !== false) void runSync(cloudTransport);
     };
     run();
     document.addEventListener('visibilitychange', run);
@@ -44,9 +55,7 @@ export function useAutoSync(ready: boolean): void {
 
   useEffect(() => {
     if (!on || pending === 0) return;
-    const transport = configuredTransport();
-    if (!transport) return;
-    const t = setTimeout(() => void runStoredSync(transport), 2000);
+    const t = setTimeout(() => void runSync(cloudTransport), 2000);
     return () => clearTimeout(t);
   }, [on, pending]);
 }

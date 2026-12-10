@@ -70,9 +70,10 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   useEffect(() => { if (ready) void seedDefaults(); }, [ready]);
   useEffect(() => {
     if (!ready) return;
-    if (!settings.onboardingDone) { router.replace('/onboarding'); return; }
+    // A volta do e-mail da conta (confirmação ou nova senha) chega em /ajustes/conta: não desviar.
+    if (!settings.onboardingDone && !path.startsWith('/ajustes/conta')) { router.replace('/onboarding'); return; }
     if (settings.privacy.pinHash && sessionStorage.getItem('ritmo-unlocked') !== '1') router.replace('/bloqueio');
-  }, [ready, settings.onboardingDone, settings.privacy.pinHash, router]);
+  }, [ready, settings.onboardingDone, settings.privacy.pinHash, router, path]);
 
   const reduced = (): boolean => !settings.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const closeSheet = useCallback(() => {
