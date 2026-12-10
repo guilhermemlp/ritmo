@@ -227,7 +227,7 @@ describe('telas de análise com dados de exemplo', () => {
   it('histórico: o calendário mostra os dias e abre o dia tocado', async () => {
     at('/historico');
     renderInShell(<HistoricoPage />);
-    const grid = await screen.findByRole('grid', { name: 'Calendário dos últimos dias' });
+    const grid = await screen.findByRole('group', { name: 'Calendário dos últimos dias' });
     const dias = within(grid).getAllByRole('button');
     expect(dias.length).toBeGreaterThan(20);
     await userEvent.click(dias[dias.length - 1]!);

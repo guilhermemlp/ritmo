@@ -38,7 +38,7 @@ export default function HistoricoPage(): ReactNode {
       </div>
       <div className="cols2"><div>
         <div className="card">
-          <div className="cal" role="grid" aria-label="Calendário dos últimos dias">
+          <div className="cal" role="group" aria-label="Calendário dos últimos dias">
             {['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((w, i) => <span key={i} className="wd">{w}</span>)}
             {Array.from({ length: pre }, (_, i) => <span key={`e${i}`} className="empty" />)}
             {last.map((d) => {

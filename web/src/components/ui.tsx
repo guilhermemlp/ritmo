@@ -110,7 +110,7 @@ export function dialSvg(o: DialOpts): string {
   const size = o.size ?? 250, c = size / 2, sw = o.sw ?? 22, R = c - sw / 2 - 30;
   const grid = Array.from({ length: 24 }, (_, h) => { const a = pt(c, R + sw / 2 + 6, h), b = pt(c, R + sw / 2 + (h % 6 ? 9 : 13), h); return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="var(--line2)" stroke-width="${h % 6 ? 1 : 1.6}" stroke-linecap="round"/>`; }).join('');
   const lbl = [0, 6, 12, 18].map((h) => { const q = pt(c, R - sw / 2 - 13, h); return `<text x="${q[0]}" y="${q[1] + 3.5}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--mute)">${pad(h)}</text>`; }).join('');
-  let s = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${o.label ?? 'Anel de 24 horas'}">
+  let s = `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="${o.interactive ? 'group' : 'img'}" aria-label="${o.label ?? 'Anel de 24 horas'}">
    <circle cx="${c}" cy="${c}" r="${R}" fill="none" stroke="var(--line)" stroke-width="${sw}"/>`;
   if (o.wake !== undefined && o.bed !== undefined) {
     s += `<path d="${arc(c, R, o.wake, o.bed)}" fill="none" stroke="var(--sun)" stroke-opacity=".28" stroke-width="${sw}" stroke-linecap="round"/>`;

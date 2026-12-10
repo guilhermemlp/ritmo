@@ -205,7 +205,7 @@ function CheckInInner(): ReactNode {
       <p className="sub" style={{ marginBottom: 14 }}>{COPY.checkIn.optionalSubtitle} <a className="link" href="/ajustes/blocos">Gerenciar blocos</a></p>
       {opt.length ? <div className="bks">{opt.map(card)}</div> : <div className="card flat"><p className="sub">Nenhum bloco opcional ativado.</p></div>}
       <div className="pfoot">
-        <div className="pbar" role="progressbar" aria-valuemin={0} aria-valuemax={list.length} aria-valuenow={done}><i style={{ width: `${(done / list.length) * 100}%` }} /></div>
+        <div className="pbar" role="progressbar" aria-label="Blocos com registro" aria-valuemin={0} aria-valuemax={list.length} aria-valuenow={done}><i style={{ width: `${(done / list.length) * 100}%` }} /></div>
         <div className="row between"><span className="muted" aria-live="polite">{COPY.checkIn.progress(done, list.length)}</span><button className="btn primary sm" onClick={() => void save()}>{COPY.checkIn.save}</button></div>
       </div>
     </>
