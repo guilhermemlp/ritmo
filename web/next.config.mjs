@@ -10,6 +10,8 @@ const csp = [
 
 const nextConfig = {
   reactStrictMode: true,
+  // Versão do cache do service worker (src/app/sw.js/route.ts): o commit na Vercel, a hora do build no local.
+  env: { RITMO_BUILD_ID: (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 12) || String(Date.now()) },
   poweredByHeader: false,
   async headers() {
     return [

@@ -1,6 +1,8 @@
 // Service worker do Ritmo: deixa o app abrir sem internet.
 // Nada é enviado para fora: só guarda no aparelho as páginas e arquivos do próprio app.
-const VERSION = 'ritmo-v1';
+// Servido por src/app/sw.js/route.ts, que troca __BUILD_ID__ a cada build: o arquivo muda
+// a cada deploy, o navegador instala a versão nova e o `activate` apaga os caches antigos.
+const VERSION = 'ritmo-__BUILD_ID__';
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 const PRECACHE = ['/hoje', '/icon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
@@ -18,7 +20,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== STATIC && k !== PAGES).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
