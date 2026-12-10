@@ -166,4 +166,4 @@ Componentes compartilhados (`web/src/components`): `AppShell` (barra lateral/aba
 
 ## 11. Backend (etapa 4)
 
-Só após o front estável: Supabase opcional, sincronização com criptografia no cliente, reaproveitando o formato de backup. Especificado em `backend-contracts.md` quando a etapa 3 for aprovada.
+Só após o front estável: Supabase opcional, sincronização com criptografia no cliente, reaproveitando o formato de backup. Rascunho em `backend-contracts.md`. Não implementado. Quando o sync existir, a regra "Sem rede" (§1) e a regra 6 de §10 passam a valer só para quem não ativou o sync; essa atualização entra junto com a implementação.

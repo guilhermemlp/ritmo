@@ -9,8 +9,8 @@
 |---|---|---|---|
 | 1. Requisitos | `features.md` (este arquivo) | PROMPT MESTRE | **feito** |
 | 2. Protótipo e telas | `prototype/` (mobile + web ≥ 960 px) + `screens.md` | features.md | **feito** (QA de contraste e responsivo concluído) |
-| 3. Implementação frontend | `contracts.md` (tipos TS, schema Dexie, cálculos) + `web/` | features.md + telas | contrato **v2 feito**; código **em andamento** (núcleo + check-in) |
-| 4. Implementação backend | Supabase opcional (sync), só após o front estável | contracts.md | pendente (fase 2) |
+| 3. Implementação frontend | `contracts.md` (tipos TS, schema Dexie, cálculos) + `web/` | features.md + telas | **feito**: contrato v2; código completo (lint, tipos, 106 testes e build passando) |
+| 4. Implementação backend | Supabase opcional (sync), só após o front estável | contracts.md | **rascunho de contrato** em `backend-contracts.md`; não implementado (fase 2, depende de decisões em aberto) |
 
 Regra: cada etapa só começa quando a anterior estiver aprovada. Mudança de requisito volta a este arquivo primeiro.
 
