@@ -7,10 +7,11 @@ import { listenInstallPrompt } from '@/lib/utils/platform';
 export function RegisterSW(): null {
   useEffect(() => {
     const stopInstall = listenInstallPrompt();
-    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
-      /* sem service worker o app continua funcionando online */
-    });
+    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+        /* sem service worker o app continua funcionando online */
+      });
+    }
     return stopInstall;
   }, []);
   return null;

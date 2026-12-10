@@ -21,14 +21,28 @@ export function ViewSwitch({ on }: { on: 'h' | 'n' }): ReactNode {
   );
 }
 
-/** Seletor segmentado de uma opção: o leitor de tela anuncia o grupo e qual está marcada. */
+/**
+ * Seletor segmentado de uma opção: o leitor de tela anuncia o grupo e qual está marcada.
+ * Teclado como grupo de rádio: uma parada só no Tab; setas, Home e End trocam a opção.
+ */
 export function Seg<T extends string | number>({ label, value, options, onChange, style }: {
   label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; style?: CSSProperties;
 }): ReactNode {
+  const current = Math.max(0, options.findIndex(([v]) => v === value));
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    const n = options.length;
+    const next = { ArrowRight: current + 1, ArrowDown: current + 1, ArrowLeft: current - 1, ArrowUp: current - 1, Home: 0, End: n - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const i = (next + n) % n;
+    onChange(options[i]![0]);
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[i]?.focus();
+  };
   return (
-    <div className="seg" role="radiogroup" aria-label={label} style={style}>
-      {options.map(([v, t]) => (
-        <button key={String(v)} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{t}</button>
+    <div className="seg" role="radiogroup" aria-label={label} style={style} onKeyDown={onKeyDown}>
+      {options.map(([v, t], i) => (
+        <button key={String(v)} type="button" role="radio" aria-checked={value === v} tabIndex={i === current ? 0 : -1}
+          className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{t}</button>
       ))}
     </div>
   );
