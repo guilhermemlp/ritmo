@@ -84,6 +84,6 @@ Pendentes:
 
 - Tela de ativação em Ajustes, com o texto de consentimento e o aviso de perda da frase (depende do pt-BR e da revisão de linguagem).
 - Criar o projeto Supabase, aplicar `web/supabase/schema.sql` e ligar `supabaseTransport` com URL e chave pública por variável de ambiente.
-- Medir o tempo do PBKDF2 em celular de entrada.
+- Medir o tempo do PBKDF2 em celular de entrada. Ferramenta pronta: abrir `/ajustes/medir` no aparelho (3 rodadas com 600 mil iterações, mostra a mediana). Referência: ~240 ms por rodada num computador comum (Node). Se a mediana passar de ~2 s num celular de entrada, reduzir `KDF_ITERATIONS` ou mostrar progresso na ativação.
 - Retenção de tombstones (90 dias).
 - Teste de sync com o app de verdade em dois navegadores/aparelhos.

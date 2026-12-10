@@ -176,6 +176,10 @@ export default function SecaoPage(): ReactNode {
         <div style={{ height: 12 }} /><a className="btn warm" href="tel:188" style={{ textDecoration: 'none' }}><Icon n="phone" s={18} /> Ligar para 188</a>
       </>
     );
+  } else if (secao === 'medir') {
+    // Seção sem link no menu (abrir /ajustes/medir): mede o custo da chave do sync neste aparelho.
+    title = 'Medir este aparelho';
+    body = <KdfBench />;
   } else body = <p className="sub">Seção não encontrada.</p>;
 
   return (
@@ -183,6 +187,40 @@ export default function SecaoPage(): ReactNode {
       <div className="hdr"><div className="row"><Link className="ib" href="/ajustes" aria-label="Voltar aos ajustes" style={{ marginLeft: -10 }}><Icon n="left" s={24} /></Link><div className="eyebrow">Ajustes</div></div></div>
       <h1 className="title-lg">{title}</h1>
       {body}
+    </>
+  );
+}
+
+/**
+ * Mede quanto o aparelho leva para gerar a chave do sync (PBKDF2, docs/backend-contracts.md §2).
+ * Usa uma frase de teste e um sal aleatório; nada é salvo nem enviado.
+ */
+function KdfBench(): ReactNode {
+  const [runs, setRuns] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+  const measure = async (): Promise<void> => {
+    setBusy(true); setRuns([]);
+    const { KDF_ITERATIONS, deriveSyncKeys, newSalt } = await import('@/lib/sync/crypto');
+    const out: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      await deriveSyncKeys('frase de teste do aparelho', newSalt(), KDF_ITERATIONS);
+      out.push(Math.round(performance.now() - t0));
+      setRuns([...out]);
+    }
+    setBusy(false);
+  };
+  const median = runs.length === 3 ? [...runs].sort((a, b) => a - b)[1]! : undefined;
+  return (
+    <>
+      <p className="sub" style={{ margin: '10px 0 16px' }}>Mede o tempo para gerar a chave da sincronização (600 mil iterações), três vezes. Nada é salvo nem enviado.</p>
+      <button type="button" className="btn primary" disabled={busy} onClick={() => { void measure(); }}>{busy ? 'Medindo…' : 'Medir'}</button>
+      {runs.length > 0 && (
+        <div className="card" style={{ marginTop: 16 }} aria-live="polite">
+          {runs.map((ms, i) => <div key={i} className="kv"><span>Rodada {i + 1}</span><b>{ms} ms</b></div>)}
+          {median !== undefined && <div className="kv"><span>Mediana</span><b>{median} ms</b></div>}
+        </div>
+      )}
     </>
   );
 }

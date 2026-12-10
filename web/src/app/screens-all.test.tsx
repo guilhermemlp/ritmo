@@ -117,6 +117,13 @@ describe('/ajustes', () => {
     await waitFor(async () => expect((await getSettings()).mode).toBe('complete'));
   });
 
+  it('medir: mede a chave do sync três vezes e mostra a mediana', async () => {
+    secao('medir');
+    await userEvent.click(await screen.findByRole('button', { name: 'Medir' }));
+    expect(await screen.findByText('Mediana', {}, { timeout: 20000 })).toBeInTheDocument();
+    expect(screen.getAllByText(/^\d+ ms$/)).toHaveLength(4);
+  }, 30000);
+
   it('aparência: tema escuro vale no documento', async () => {
     secao('aparencia');
     await userEvent.click(await screen.findByRole('radio', { name: 'Escuro' }));
