@@ -5,7 +5,7 @@
 import Dexie, { type Table } from 'dexie';
 import { todayLocal } from '@/lib/dates';
 import type {
-  BlockAnswers, BlockKey, CheckIn, DateRange, Episode, Factor, FactorKind, LocalDate, Note, PauseRange, Settings, Slot,
+  BlockAnswers, BlockKey, CheckIn, DateRange, Episode, Factor, FactorKind, ISODateTime, LocalDate, Note, PauseRange, Settings, Slot,
 } from '@/types';
 
 export const SCHEMA_VERSION = 1;
@@ -18,6 +18,34 @@ export class RitmoError extends Error {
   }
 }
 
+/** Tipos de registro sincronizáveis (backend-contracts.md §3). */
+export type RecordType = 'checkIn' | 'episode' | 'note' | 'factor' | 'pause' | 'settings';
+/** Fila de saída do sync: uma entrada por registro alterado, chave `tipo:id`. */
+export interface OutboxEntry { key: string; queuedAt: ISODateTime }
+/** Estado do sync no aparelho. Fica fora do backup de propósito. */
+export interface SyncConfig { key: 'config'; enabled: boolean; salt?: string; cursor?: string }
+
+const RECORD_TABLES: [keyof RitmoDB & string, RecordType][] = [
+  ['checkIns', 'checkIn'], ['episodes', 'episode'], ['notes', 'note'],
+  ['factors', 'factor'], ['pauses', 'pause'], ['settings', 'settings'],
+];
+
+/** Verdadeiro enquanto mudanças vindas do servidor estão sendo gravadas (evita eco). */
+let applyingRemote = false;
+
+/** Marca um registro como pendente de envio (usado na resolução de conflitos do sync). */
+export async function markOutbox(key: string): Promise<void> {
+  await db().outbox.put({ key, queuedAt: new Date().toISOString() });
+}
+export async function withRemoteApply<T>(fn: () => Promise<T>): Promise<T> {
+  applyingRemote = true;
+  try {
+    return await fn();
+  } finally {
+    applyingRemote = false;
+  }
+}
+
 export class RitmoDB extends Dexie {
   checkIns!: Table<CheckIn, string>;
   episodes!: Table<Episode, string>;
@@ -25,6 +53,8 @@ export class RitmoDB extends Dexie {
   factors!: Table<Factor, string>;
   pauses!: Table<PauseRange, string>;
   settings!: Table<Settings, string>;
+  outbox!: Table<OutboxEntry, string>;
+  syncMeta!: Table<SyncConfig, string>;
 
   constructor(name = 'ritmo-db') {
     super(name);
@@ -35,6 +65,27 @@ export class RitmoDB extends Dexie {
       factors: 'id, kind, active',
       pauses: 'id, startDate, endDate',
       settings: 'id',
+    });
+    this.version(2).stores({
+      outbox: 'key, queuedAt',
+      syncMeta: 'key',
+    });
+    for (const [table, type] of RECORD_TABLES) {
+      const t = this[table] as unknown as Table<unknown, string>;
+      t.hook('creating', (pk, _obj, trans) => this.queueOnComplete(trans, `${type}:${pk}`));
+      t.hook('updating', (_mods, pk, _obj, trans) => this.queueOnComplete(trans, `${type}:${pk}`));
+      t.hook('deleting', (pk, _obj, trans) => this.queueOnComplete(trans, `${type}:${pk}`));
+    }
+  }
+
+  /** Depois que a gravação local conclui, registra a chave na fila se o sync estiver ligado. */
+  private queueOnComplete(trans: { on: (ev: 'complete', fn: () => void) => unknown }, key: string): void {
+    if (applyingRemote) return;
+    trans.on('complete', () => {
+      void this.syncMeta.get('config').then(async (cfg) => {
+        if (!cfg?.enabled) return;
+        await this.outbox.put({ key, queuedAt: new Date().toISOString() });
+      });
     });
   }
 }

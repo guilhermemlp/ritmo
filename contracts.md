@@ -88,7 +88,7 @@ this.version(1).stores({
   settings: 'id',
 });
 ```
-Migrações: nova `version(n+1)` com `.upgrade()`; nunca editar versão publicada. `settings` tem sempre a linha `singleton`. Na abertura: `navigator.storage?.persist?.()`.
+Migrações: nova `version(n+1)` com `.upgrade()`; nunca editar versão publicada. `version(2)` (sync): tabelas `outbox` e `syncMeta`, ver `backend-contracts.md` §6. `settings` tem sempre a linha `singleton`. Na abertura: `navigator.storage?.persist?.()`.
 
 ## 4. API de dados (`src/lib/db/index.ts`, arquivo único) — todas `async`, testáveis com `fake-indexeddb`
 
@@ -166,4 +166,4 @@ Componentes compartilhados (`web/src/components`): `AppShell` (barra lateral/aba
 
 ## 11. Backend (etapa 4)
 
-Só após o front estável: Supabase opcional, sincronização com criptografia no cliente, reaproveitando o formato de backup. Rascunho em `backend-contracts.md`. Não implementado. Quando o sync existir, a regra "Sem rede" (§1) e a regra 6 de §10 passam a valer só para quem não ativou o sync; essa atualização entra junto com a implementação.
+Só após o front estável: Supabase opcional, sincronização com criptografia no cliente, reaproveitando o formato de backup. Contrato em `backend-contracts.md`. Motor, cifragem, merge e transporte em `web/src/lib/sync` (desligados, sem tela). Quando o sync for ativado pela UI, a regra "Sem rede" (§1) e a regra 6 de §10 passam a valer só para quem não ativou o sync; essa atualização entra junto com a implementação.
