@@ -12,6 +12,8 @@ import { useFactors, useSettings } from '@/lib/hooks';
 import { hashPin } from '@/lib/pin';
 import { canPromptInstall, isInstalled, promptInstall, requestNotificationPermission } from '@/lib/utils/platform';
 import { loadSampleData } from '@/lib/sample';
+import { useSyncStatus } from '@/lib/sync/useSync';
+import { SyncPanel } from '@/components/SyncPanel';
 import type { FactorKind, Settings, Slot } from '@/types';
 
 const Sw = ({ on, set, label, sub }: { on: boolean; set: (v: boolean) => void; label: string; sub?: string }): ReactNode => (
@@ -35,6 +37,7 @@ export default function SecaoPage(): ReactNode {
   const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
   const [persisted, setPersisted] = useState<boolean | null>(null);
+  const syncOn = !!useSyncStatus().config?.enabled;
   const up = (p: Partial<Omit<Settings, 'id' | 'schemaVersion'>>): void => { void updateSettings(p); };
 
   let body: ReactNode = null, title = 'Ajustes';
@@ -127,7 +130,7 @@ export default function SecaoPage(): ReactNode {
     const range = { from: addDays(todayLocal(), -364), to: todayLocal() };
     body = (
       <>
-        <div className="banner" style={{ margin: '14px 0' }}><Icon n="shield" s={20} /><span>Seus dados ficam só neste aparelho. Armazenamento protegido contra limpeza: <b>{persisted === null ? 'verificar abaixo' : persisted ? 'ativo' : 'não concedido'}</b>.</span></div>
+        <div className="banner" style={{ margin: '14px 0' }}><Icon n="shield" s={20} /><span>{syncOn ? 'Seus dados ficam neste aparelho e numa cópia cifrada na nuvem.' : 'Seus dados ficam só neste aparelho.'} Armazenamento protegido contra limpeza: <b>{persisted === null ? 'verificar abaixo' : persisted ? 'ativo' : 'não concedido'}</b>.</span></div>
         <button className="btn" onClick={async () => setPersisted(await persistStorage())}>Verificar armazenamento protegido</button>
         <button className="btn" onClick={async () => { download(await exportCsv(range), `ritmo_${range.to}.csv`); toast('CSV exportado.'); }}><Icon n="download" s={18} /> Exportar CSV</button>
         <button className="btn" onClick={async () => { download(await createBackup(), `ritmo-backup_${todayLocal()}.json`); toast('Backup gerado.'); }}><Icon n="download" s={18} /> Fazer backup (JSON)</button>
@@ -135,8 +138,9 @@ export default function SecaoPage(): ReactNode {
           <input type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const r = await restoreBackup(await f.text()); toast(`Restaurado: ${r.checkIns} check-ins, ${r.episodes} episódios, ${r.notes} notas.`); } catch (err) { toast((err as Error).message); } }} /></label>
         <div className="sec"><h2>Para explorar</h2></div>
         <button className="btn" onClick={async () => { await loadSampleData(); toast('Dados de exemplo carregados (fictícios).'); router.push('/hoje'); }}>Carregar dados de exemplo</button>
-        <p className="note" style={{ marginTop: 8 }}>Substitui os dados atuais por 60 dias fictícios, só para ver as telas de análise.</p>
+        <p className="note" style={{ marginTop: 8 }}>Substitui os dados atuais por 60 dias fictícios, só para ver as telas de análise.{syncOn ? ' Desliga a sincronização neste aparelho; a nuvem não muda.' : ''}</p>
         <div className="sec"><h2>Apagar tudo</h2></div>
+        {syncOn && <p className="note" style={{ margin: '0 0 8px' }}>Apaga só neste aparelho e desliga a sincronização aqui. Para apagar a cópia na nuvem, use Ajustes → Sincronização.</p>}
         <div className="row"><Field label="Digite APAGAR para confirmar" placeholder="Digite APAGAR" value={confirm} onChange={setConfirm} />
           <button className="btn danger sm" disabled={confirm !== 'APAGAR'} onClick={async () => { await wipeAll(); sessionStorage.removeItem('ritmo-unlocked'); setConfirm(''); toast('Tudo foi apagado.'); router.replace('/onboarding'); }}><Icon n="trash" s={18} /> Apagar</button></div>
         <span hidden>{String(db)}</span>
@@ -176,6 +180,9 @@ export default function SecaoPage(): ReactNode {
         <div style={{ height: 12 }} /><a className="btn warm" href="tel:188" style={{ textDecoration: 'none' }}><Icon n="phone" s={18} /> Ligar para 188</a>
       </>
     );
+  } else if (secao === 'sincronizar') {
+    title = 'Sincronização';
+    body = <SyncPanel />;
   } else if (secao === 'medir') {
     // Seção sem link no menu (abrir /ajustes/medir): mede o custo da chave do sync neste aparelho.
     title = 'Medir este aparelho';

@@ -67,15 +67,27 @@ const fromDb = (r: DbRow): RemoteRow => ({
 const PAGE = 500;
 
 /**
+ * Transporte configurado no build (variáveis públicas da Vercel), ou nada se faltar alguma.
+ * Ler cada variável pelo nome completo: o Next só embute `process.env.NEXT_PUBLIC_…` escrito assim.
+ */
+export function configuredTransport(): SyncTransport | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  return url && anonKey ? supabaseTransport({ url, anonKey }) : null;
+}
+
+/**
  * Cliente PostgREST do Supabase. A chave pública (anon) identifica o projeto;
  * o acesso aos dados é limitado pelo cabeçalho X-Ritmo-Owner (política RLS em schema.sql).
  */
 export function supabaseTransport(opts: { url: string; anonKey: string; fetchImpl?: typeof fetch }): SyncTransport {
   const f = opts.fetchImpl ?? fetch;
   const base = `${opts.url.replace(/\/$/, '')}/rest/v1/sync_records`;
+  // Chave antiga (anon) é um JWT e vai também no Authorization. A nova (sb_publishable_…) não é JWT: só no apikey.
+  const isJwt = opts.anonKey.startsWith('eyJ');
   const headers = (ownerKey: string, extra: Record<string, string> = {}): Record<string, string> => ({
     apikey: opts.anonKey,
-    Authorization: `Bearer ${opts.anonKey}`,
+    ...(isJwt ? { Authorization: `Bearer ${opts.anonKey}` } : {}),
     'X-Ritmo-Owner': ownerKey,
     ...extra,
   });

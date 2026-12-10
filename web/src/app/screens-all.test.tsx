@@ -124,6 +124,33 @@ describe('/ajustes', () => {
     expect(screen.getAllByText(/^\d+ ms$/)).toHaveLength(4);
   }, 30000);
 
+  it('sincronização: sem servidor configurado, avisa e não oferece ligar', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    secao('sincronizar');
+    expect(await screen.findByText('Indisponível nesta versão')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ligar sincronização/ })).toBeNull();
+    vi.unstubAllEnvs();
+  });
+
+  it('sincronização: só libera ligar com frase repetida, mínimo de caracteres e consentimento', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://exemplo.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_teste');
+    secao('sincronizar');
+    const ligar = await screen.findByRole('button', { name: /Ligar sincronização/ });
+    expect(screen.getByText(/notas do Caderno/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Frase de sincronização'), 'curta');
+    await userEvent.click(screen.getByRole('checkbox'));
+    expect(ligar).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Frase de sincronização'), ' mas agora longa');
+    expect(ligar).toBeDisabled(); // falta repetir
+    await userEvent.type(screen.getByLabelText('Repita a frase'), 'curta mas agora longa');
+    expect(ligar).toBeEnabled();
+    await userEvent.click(screen.getByRole('radio', { name: 'Já uso em outro' }));
+    expect(await screen.findByLabelText('Código de sincronização')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ligar sincronização/ })).toBeDisabled(); // falta o código
+    vi.unstubAllEnvs();
+  });
+
   it('aparência: tema escuro vale no documento', async () => {
     secao('aparencia');
     await userEvent.click(await screen.findByRole('radio', { name: 'Escuro' }));

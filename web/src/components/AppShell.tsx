@@ -7,6 +7,7 @@ import { COPY } from '@/lib/copy/pt-BR';
 import { seedDefaults } from '@/lib/sample';
 import { THEME_BG } from '@/lib/theme-colors';
 import { useReminders, useSettings } from '@/lib/hooks';
+import { useAutoSync } from '@/lib/sync/useSync';
 import { Icon } from '@/components/ui';
 import { EpisodeSheet } from '@/components/EpisodeSheet';
 
@@ -44,6 +45,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   const router = useRouter();
   const { settings, ready } = useSettings();
   useReminders(settings, ready);
+  useAutoSync(ready);
   const [sheet, setSheet] = useState<{ node: ReactNode; closing: boolean } | null>(null);
   const [toastMsg, setToastMsg] = useState<{ msg: string; action?: { label: string; run: () => void } } | null>(null);
   const [palette, setPalette] = useState(false);

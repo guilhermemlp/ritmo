@@ -13,10 +13,14 @@ export const DEFAULT_FACTORS: Omit<Factor, 'id'>[] = [
   ...['Trabalho', 'Conflito', 'Solidão', 'Boa notícia', 'Dia corrido', 'Tempo livre'].map((label) => ({ kind: 'tag' as const, label, active: true })),
 ];
 
+/** Id fixo dos fatores padrão: aparelhos sincronizados geram o mesmo id e não duplicam a lista. */
+export const defaultFactorId = (f: Omit<Factor, 'id'>): string =>
+  `padrao-${f.kind}-${f.label.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, '-')}`;
+
 /** Garante os fatores padrão na primeira abertura. */
 export async function seedDefaults(): Promise<void> {
   if ((await db().factors.count()) > 0) return;
-  await db().factors.bulkPut(DEFAULT_FACTORS.map((f) => ({ ...f, id: crypto.randomUUID() })));
+  await db().factors.bulkPut(DEFAULT_FACTORS.map((f) => ({ ...f, id: defaultFactorId(f) })));
 }
 
 const mulberry = (s: number) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

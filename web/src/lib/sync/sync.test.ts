@@ -1,14 +1,15 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import {
-  RitmoDB, addEpisode, db, getSettings, listCheckIns, listEpisodes, listNotes, removeEpisode, saveBlock, updateEpisode,
-  updateSettings, upsertNote, setDb, DEFAULT_SETTINGS,
+  RitmoDB, addEpisode, addFactor, db, getSettings, listCheckIns, listEpisodes, listNotes, removeEpisode, saveBlock, updateEpisode,
+  updateSettings, upsertNote, setDb, wipeAll, DEFAULT_SETTINGS,
 } from '@/lib/db';
+import { seedDefaults } from '@/lib/sample';
 import type { CheckIn, Settings } from '@/types';
 import { SyncCryptoError, deriveSyncKeys, newSalt, open, seal } from './crypto';
-import { deleteRemoteSpace, disableSync, enableSync, syncNow } from './engine';
+import { deleteRemoteSpace, disableSync, enableSync, runStoredSync, storedSession, syncNow } from './engine';
 import { mergeCheckIn, mergeSettings, pickSameSlotWinner } from './merge';
-import { memoryTransport, type OutgoingRow, type SyncTransport } from './transport';
+import { SyncTransportError, memoryTransport, type OutgoingRow, type SyncTransport } from './transport';
 
 const PHRASE = 'frase de teste longa o bastante';
 const FAST = 1000; // iterações de teste; o padrão (600 000) é usado só em produção
@@ -206,5 +207,72 @@ describe('sync entre dois aparelhos', () => {
     expect(await transport.fetchSince(session.keys.ownerKey)).toHaveLength(0);
     expect(await listCheckIns(RANGE)).toHaveLength(1);
     expect((await getSettings()).mode).toBe(DEFAULT_SETTINGS.mode);
+  });
+});
+
+describe('sync automático com a sessão guardada', () => {
+  it('guarda a chave no aparelho e sincroniza sem pedir a frase de novo', async () => {
+    const transport = memoryTransport();
+    const A = device(); setDb(A);
+    const session = await enableSync(PHRASE, transport, undefined, FAST);
+    const stored = await storedSession();
+    expect(stored?.code).toBe(session.code);
+    expect(stored?.keys.ownerKey).toBe(session.keys.ownerKey);
+    expect(JSON.stringify(await db().syncMeta.get('config'))).not.toContain(PHRASE);
+
+    await upsertNote({ text: 'escrita depois de ligar' });
+    await new Promise((r) => setTimeout(r, 20)); // o gancho enfileira depois do commit
+    const report = await runStoredSync(transport);
+    expect(report?.pushed).toBeGreaterThan(0);
+    expect((await db().syncMeta.get('config'))?.lastSyncAt).toBeTruthy();
+
+    const B = device(); setDb(B);
+    await enableSync(PHRASE, transport, session.code, FAST);
+    expect((await listNotes()).map((x) => x.text)).toContain('escrita depois de ligar');
+  });
+
+  it('desligado, não há sessão e nada é sincronizado', async () => {
+    const transport = memoryTransport();
+    const A = device(); setDb(A);
+    await enableSync(PHRASE, transport, undefined, FAST);
+    await disableSync();
+    expect(await storedSession()).toBeUndefined();
+    expect(await runStoredSync(transport)).toBeUndefined();
+  });
+
+  it('erro de rede fica registrado e não derruba o app', async () => {
+    const ok = memoryTransport();
+    const A = device(); setDb(A);
+    await enableSync(PHRASE, ok, undefined, FAST);
+    const broken: SyncTransport = { ...ok, fetchSince: async () => { throw new SyncTransportError('Não foi possível sincronizar agora. Tente mais tarde.'); } };
+    await expect(runStoredSync(broken)).resolves.toBeUndefined();
+    expect((await db().syncMeta.get('config'))?.lastError).toMatch(/Não foi possível/);
+  });
+
+  it('segundo aparelho novo recebe os fatores e as configurações da nuvem, sem duplicar', async () => {
+    const transport = memoryTransport();
+    const A = device(); setDb(A);
+    await seedDefaults();
+    await updateSettings({ mode: 'complete' });
+    const session = await enableSync(PHRASE, transport, undefined, FAST);
+    const factorsA = await db().factors.count();
+
+    const B = device(); setDb(B);
+    await addFactor('tag', 'Trabalho'); // fator padrão antigo, com id aleatório
+    await enableSync(PHRASE, transport, session.code, FAST);
+    expect(await db().factors.count()).toBe(factorsA);
+    expect((await getSettings()).mode).toBe('complete');
+  });
+
+  it('apagar tudo neste aparelho desliga o sync aqui e não apaga a nuvem', async () => {
+    const transport = memoryTransport();
+    const A = device(); setDb(A);
+    await saveBlock('2026-03-11', 'morning', 'mood', { value: 3 });
+    const session = await enableSync(PHRASE, transport, undefined, FAST);
+    const before = (await transport.fetchSince(session.keys.ownerKey)).length;
+    await wipeAll();
+    expect(await storedSession()).toBeUndefined();
+    expect(await db().outbox.count()).toBe(0);
+    expect(await transport.fetchSince(session.keys.ownerKey)).toHaveLength(before);
   });
 });

@@ -33,10 +33,35 @@ export async function enableSync(
 ): Promise<SyncSession> {
   const salt = code ?? (await db().syncMeta.get('config'))?.salt ?? newSalt();
   const keys = await deriveSyncKeys(passphrase, salt, iterations);
-  await db().syncMeta.put({ key: 'config', enabled: true, salt, cursor: undefined });
-  await queueAllLocal();
-  await syncNow(keys, transport);
+  const joining = code !== undefined;
+  if (joining) await prepareToJoin();
+  await db().syncMeta.put({ key: 'config', enabled: true, salt, cursor: undefined, aes: keys.aes, ownerKey: keys.ownerKey });
+  // Ao entrar num espaço existente, as configurações vêm da nuvem: as deste aparelho não sobem.
+  await queueAllLocal(joining ? ['settings'] : []);
+  try {
+    await syncNow(keys, transport);
+  } catch (err) {
+    await db().syncMeta.update('config', { lastError: errorText(err) });
+    throw err;
+  }
   return { keys, code: salt };
+}
+
+/**
+ * Segundo aparelho sem registros próprios: troca a lista de fatores local pela da nuvem,
+ * para não duplicar os fatores padrão criados com ids antigos (aleatórios).
+ */
+async function prepareToJoin(): Promise<void> {
+  const d = db();
+  const own = (await d.checkIns.count()) + (await d.episodes.count()) + (await d.notes.count()) + (await d.pauses.count());
+  if (own === 0) await d.factors.clear();
+}
+
+/** Sessão guardada neste aparelho (chave não exportável), ou nada se o sync estiver desligado. */
+export async function storedSession(): Promise<SyncSession | undefined> {
+  const cfg = await db().syncMeta.get('config');
+  if (!cfg?.enabled || !cfg.aes || !cfg.ownerKey || !cfg.salt) return undefined;
+  return { keys: { aes: cfg.aes, ownerKey: cfg.ownerKey }, code: cfg.salt };
 }
 
 /** Desliga o sync neste aparelho. Os dados locais e o espaço na nuvem permanecem. */
@@ -47,6 +72,11 @@ export async function disableSync(): Promise<void> {
     await db().outbox.clear();
   });
 }
+
+const errorText = (err: unknown): string =>
+  err instanceof Error && (err.name === 'SyncTransportError' || err.name === 'SyncCryptoError')
+    ? err.message
+    : 'Não foi possível sincronizar agora. Tente mais tarde.';
 
 /** Apaga o espelho na nuvem deste espaço. Não toca nos dados locais. */
 export async function deleteRemoteSpace(keys: SyncKeys, transport: SyncTransport): Promise<void> {
@@ -63,13 +93,49 @@ export async function syncNow(keys: SyncKeys, transport: SyncTransport): Promise
     if (!cursor || row.updatedAt > cursor) cursor = row.updatedAt;
   }
   const pushed = await pushOutbox(keys, transport);
-  await db().syncMeta.update('config', { cursor });
+  await db().syncMeta.update('config', { cursor, lastSyncAt: new Date().toISOString(), lastError: undefined });
   return { pulled: rows.length, pushed };
+}
+
+/* ------------------------------ uso automático ----------------------------- */
+
+let running: Promise<SyncReport | undefined> | null = null;
+let again = false;
+
+/**
+ * Sincroniza com a sessão guardada, se houver. Chamadas durante uma sincronização
+ * não rodam em paralelo: marcam uma nova rodada ao final. Erros ficam em `lastError`.
+ */
+export function runStoredSync(transport: SyncTransport): Promise<SyncReport | undefined> {
+  if (running) { again = true; return running; }
+  running = (async () => {
+    let report: SyncReport | undefined;
+    let rounds = 0;
+    try {
+      do {
+        again = false;
+        rounds++;
+        const session = await storedSession();
+        if (!session) return undefined;
+        try {
+          report = await syncNow(session.keys, transport);
+        } catch (err) {
+          await db().syncMeta.update('config', { lastError: errorText(err) });
+          return undefined;
+        }
+        // Nova rodada se algo mudou durante esta (no máximo 3, para nunca ficar em laço).
+      } while (rounds < 3 && (again || (await db().outbox.count()) > 0));
+      return report;
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
 }
 
 /* --------------------------------- envio ---------------------------------- */
 
-async function queueAllLocal(): Promise<void> {
+async function queueAllLocal(skip: RecordType[] = []): Promise<void> {
   const d = db();
   const now = new Date().toISOString();
   const groups: [{ toCollection: () => { primaryKeys: () => Promise<unknown[]> } }, RecordType][] = [
@@ -78,6 +144,7 @@ async function queueAllLocal(): Promise<void> {
   ];
   const entries: OutboxEntry[] = [];
   for (const [table, type] of groups) {
+    if (skip.includes(type)) continue;
     for (const pk of await table.toCollection().primaryKeys()) entries.push({ key: `${type}:${String(pk)}`, queuedAt: now });
   }
   await d.outbox.bulkPut(entries);

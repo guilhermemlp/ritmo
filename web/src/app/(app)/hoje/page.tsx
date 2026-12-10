@@ -8,6 +8,7 @@ import { COPY } from '@/lib/copy/pt-BR';
 import { addDays, todayLocal } from '@/lib/dates';
 import { db, endPause, persistStorage } from '@/lib/db';
 import { useDays, useNotes } from '@/lib/hooks';
+import { useSyncStatus } from '@/lib/sync/useSync';
 import { Dial, Icon, Spark, fmtDur, toHours } from '@/components/ui';
 import type { DayRecord, Slot } from '@/types';
 
@@ -20,6 +21,7 @@ const lastOf = (days: DayRecord[], k: 'mood' | 'energy' | 'agitation'): number |
 export default function HojePage(): ReactNode {
   const days = useDays(30);
   const notes = useNotes();
+  const syncOn = !!useSyncStatus().config?.enabled;
   const today = todayLocal();
   const cis = useLiveQuery(() => db().checkIns.where('date').equals(todayLocal()).toArray(), []);
   const [now, setNow] = useState<Date | null>(null);
@@ -111,7 +113,7 @@ export default function HojePage(): ReactNode {
             <Link className="li" href="/resumo"><span className="bub y"><Icon n="file" s={20} /></span><span className="grow"><b>Resumo para consulta</b><small>PDF gerado no aparelho</small></span><Icon n="right" s={18} /></Link>
             {!paused && <Link className="li" href="/pausa"><span className="bub n"><Icon n="pause" s={20} /></span><span className="grow"><b>Hoje é dia de folga</b><small>Pausar lembretes e médias</small></span><Icon n="right" s={18} /></Link>}
           </div>
-          <p className="note" style={{ marginTop: 16 }}>{COPY.privacy.local}</p>
+          <p className="note" style={{ marginTop: 16 }}>{syncOn ? COPY.privacy.synced : COPY.privacy.local}</p>
         </div>
       </div>
     </>

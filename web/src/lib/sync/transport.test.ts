@@ -12,13 +12,19 @@ describe('transporte Supabase (fetch simulado)', () => {
       calls.push({ url: String(url), init });
       return new Response('', { status: 201 });
     }) as typeof fetch;
-    const t = supabaseTransport({ url: 'https://x.supabase.co/', anonKey: 'anon', fetchImpl });
+    const t = supabaseTransport({ url: 'https://x.supabase.co/', anonKey: 'eyJanon', fetchImpl });
     await t.upsert([row(1)]);
     const [c] = calls;
     expect(c?.url).toBe('https://x.supabase.co/rest/v1/sync_records?on_conflict=owner_key,record_type,record_id');
     const headers = c?.init.headers as Record<string, string>;
     expect(headers['X-Ritmo-Owner']).toBe('owner1');
-    expect(headers.Authorization).toBe('Bearer anon');
+    expect(headers.Authorization).toBe('Bearer eyJanon');
+    // Chave nova (não JWT): só no apikey, sem Authorization.
+    calls.length = 0;
+    await supabaseTransport({ url: 'https://x', anonKey: 'sb_publishable_abc', fetchImpl }).upsert([row(1)]);
+    const h2 = calls[0]?.init.headers as Record<string, string>;
+    expect(h2.apikey).toBe('sb_publishable_abc');
+    expect(h2.Authorization).toBeUndefined();
     const body = JSON.parse(String(c?.init.body)) as Record<string, unknown>[];
     expect(body[0]).toEqual({
       owner_key: 'owner1', record_type: 'note', record_id: 'n1', deleted: false, iv: 'aXY=', ciphertext: 'Y3Q=',

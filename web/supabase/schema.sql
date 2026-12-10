@@ -1,6 +1,6 @@
 -- Ritmo: espelho cifrado do sync opcional (docs/backend-contracts.md §3).
 -- Só texto cifrado e metadados. Nenhum dado em claro.
--- Não aplicado em nenhum projeto ainda: depende da decisão 7.1 (identidade) e da revisão LGPD.
+-- Idempotente: pode ser rodado de novo sem perder dados.
 
 create table if not exists public.sync_records (
   owner_key    text        not null,                 -- derivado da frase; não permite decifrar
@@ -39,6 +39,18 @@ create policy sync_records_by_owner on public.sync_records
   for all to anon, authenticated
   using (owner_key = (current_setting('request.headers', true)::json ->> 'x-ritmo-owner'))
   with check (owner_key = (current_setting('request.headers', true)::json ->> 'x-ritmo-owner'));
+
+-- A API pública (PostgREST) só enxerga a tabela com permissão explícita. O RLS acima filtra as linhas.
+grant select, insert, update, delete on public.sync_records to anon, authenticated;
+
+-- Retenção de tombstones: apagados há mais de 90 dias somem de vez (backend-contracts.md §3).
+-- Aparelho que ficar mais de 90 dias sem abrir o app não recebe essas exclusões.
+create extension if not exists pg_cron;
+select cron.unschedule('ritmo-tombstones') where exists (select 1 from cron.job where jobname = 'ritmo-tombstones');
+select cron.schedule(
+  'ritmo-tombstones', '17 4 * * *',
+  $$delete from public.sync_records where deleted and updated_at < now() - interval '90 days'$$
+);
 
 -- Limitação conhecida: quem souber o owner_key pode ler e apagar as linhas desse espaço
 -- (são só ciphertexts). A decisão 7.1 pode trocar isto por uma função de servidor.

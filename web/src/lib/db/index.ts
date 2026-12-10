@@ -23,7 +23,14 @@ export type RecordType = 'checkIn' | 'episode' | 'note' | 'factor' | 'pause' | '
 /** Fila de saída do sync: uma entrada por registro alterado, chave `tipo:id`. */
 export interface OutboxEntry { key: string; queuedAt: ISODateTime }
 /** Estado do sync no aparelho. Fica fora do backup de propósito. */
-export interface SyncConfig { key: 'config'; enabled: boolean; salt?: string; cursor?: string }
+export interface SyncConfig {
+  key: 'config'; enabled: boolean; salt?: string; cursor?: string;
+  /** Chave AES não exportável (o IndexedDB guarda o CryptoKey sem expor os bytes). A frase nunca é salva. */
+  aes?: CryptoKey;
+  ownerKey?: string;
+  lastSyncAt?: string;
+  lastError?: string;
+}
 
 const RECORD_TABLES: [keyof RitmoDB & string, RecordType][] = [
   ['checkIns', 'checkIn'], ['episodes', 'episode'], ['notes', 'note'],
@@ -294,8 +301,12 @@ export async function restoreBackup(text: string): Promise<RestoreReport> {
 /** Apaga tudo e recria as configurações padrão. */
 export async function wipeAll(): Promise<void> {
   const d = db();
-  await d.transaction('rw', [d.checkIns, d.episodes, d.notes, d.factors, d.pauses, d.settings], async () => {
-    await Promise.all([d.checkIns.clear(), d.episodes.clear(), d.notes.clear(), d.factors.clear(), d.pauses.clear(), d.settings.clear()]);
+  // Apaga só neste aparelho e desliga o sync aqui: a cópia na nuvem e os outros aparelhos não mudam.
+  await d.transaction('rw', [d.checkIns, d.episodes, d.notes, d.factors, d.pauses, d.settings, d.outbox, d.syncMeta], async () => {
+    await Promise.all([
+      d.checkIns.clear(), d.episodes.clear(), d.notes.clear(), d.factors.clear(), d.pauses.clear(), d.settings.clear(),
+      d.outbox.clear(), d.syncMeta.clear(),
+    ]);
     await d.settings.put(DEFAULT_SETTINGS);
   });
 }
