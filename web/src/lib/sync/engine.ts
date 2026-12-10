@@ -1,5 +1,5 @@
 /**
- * Motor do sync opcional (backend-contracts.md §3, §5, §7). Sem UI.
+ * Motor do sync opcional (docs/backend-contracts.md §3, §5, §7). Sem UI.
  * Ordem a cada sincronização: pull (aplica o remoto com as regras de merge), depois push da fila.
  * O código de sincronização é o sal (base64). Ele vai junto com a frase para o segundo aparelho.
  */

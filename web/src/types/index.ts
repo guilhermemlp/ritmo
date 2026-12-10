@@ -1,4 +1,4 @@
-/** Tipos do Ritmo. Espelham contracts.md §2: mudou aqui, mude lá. */
+/** Tipos do Ritmo. Espelham docs/contracts.md §2: mudou aqui, mude lá. */
 export type LocalDate = string; // "YYYY-MM-DD"
 export type TimeOfDay = string; // "HH:mm"
 export type ISODateTime = string;

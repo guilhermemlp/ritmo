@@ -1,5 +1,5 @@
 /**
- * Cálculos do Ritmo (contracts.md §5). Funções PURAS: não acessam banco nem relógio.
+ * Cálculos do Ritmo (docs/contracts.md §5). Funções PURAS: não acessam banco nem relógio.
  * Regras: dias em pausa saem do cálculo; dia sem dado não entra (sem imputação);
  * cada função tem mínimo de amostras e devolve MetricResult.
  */

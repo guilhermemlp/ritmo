@@ -1,5 +1,5 @@
 /**
- * Cifragem no cliente do sync opcional (backend-contracts.md §2).
+ * Cifragem no cliente do sync opcional (docs/backend-contracts.md §2).
  * A frase de sincronização nunca sai do aparelho. Uma única derivação PBKDF2 gera
  * a chave AES-GCM e o identificador do dono (hash SHA-256 da segunda metade).
  * Cada registro é cifrado com IV aleatório e vinculado a (tipo, id) via AAD,

@@ -1,5 +1,5 @@
 /**
- * Todo texto de interface do Ritmo (contracts.md §9). Tom neutro e acolhedor:
+ * Todo texto de interface do Ritmo (docs/contracts.md §9). Tom neutro e acolhedor:
  * sem diagnóstico, sem culpa, sem contagem de dias. `npm test` faz o lint de vocabulário.
  */
 export const COPY = {

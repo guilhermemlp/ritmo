@@ -2,7 +2,7 @@
  * Transporte do sync. O motor depende só desta interface.
  * - memoryTransport: servidor simulado, para testes.
  * - supabaseTransport: PostgREST do Supabase (tabela em web/supabase/schema.sql).
- * Só carrega texto cifrado e metadados (backend-contracts.md §4).
+ * Só carrega texto cifrado e metadados (docs/backend-contracts.md §4).
  */
 import type { RecordType } from '@/lib/db';
 

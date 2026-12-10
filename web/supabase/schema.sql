@@ -1,4 +1,4 @@
--- Ritmo: espelho cifrado do sync opcional (backend-contracts.md §3).
+-- Ritmo: espelho cifrado do sync opcional (docs/backend-contracts.md §3).
 -- Só texto cifrado e metadados. Nenhum dado em claro.
 -- Não aplicado em nenhum projeto ainda: depende da decisão 7.1 (identidade) e da revisão LGPD.
 

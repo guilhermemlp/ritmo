@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COPY } from '../src/lib/copy/pt-BR';
 
-/** Lint de linguagem (contracts.md §9): NFR-08 e NFR-14. */
+/** Lint de linguagem (docs/contracts.md §9): NFR-08 e NFR-14. */
 const FORBIDDEN = ['sintoma', 'doença', 'doente', 'transtorno', 'paciente', 'falha', 'streak', 'recaída'];
 const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 

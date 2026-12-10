@@ -1,5 +1,5 @@
 /**
- * Regras de resolução de conflito do sync (backend-contracts.md §5). Funções puras.
+ * Regras de resolução de conflito do sync (docs/backend-contracts.md §5). Funções puras.
  */
 import type { BlockAnswers, BlockKey, CheckIn, Settings } from '@/types';
 

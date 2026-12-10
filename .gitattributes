@@ -1,0 +1,6 @@
+# Texto sempre com LF no repositório e na cópia de trabalho (evita avisos LF/CRLF no Windows).
+* text=auto eol=lf
+
+# Binários
+*.png binary
+*.ico binary

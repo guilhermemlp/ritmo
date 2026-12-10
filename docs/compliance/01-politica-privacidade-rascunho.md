@@ -10,7 +10,7 @@ Written for: advogado(a) especialista em LGPD, que vai revisar o texto e respond
 
 Estes fatos foram verificados no código, em `web/src`:
 
-- Nenhuma chamada a servidores externos. Os únicos `fetch` estão no service worker (`web/public/sw.js`), que busca os arquivos do próprio app.
+- Nenhuma chamada a servidores externos. Os únicos `fetch` estão no service worker (`web/src/sw/sw.js`, servido em `/sw.js`), que busca os arquivos do próprio app.
 - Sem SDK de analytics, rastreadores, telemetria ou login. Sem fontes ou scripts de terceiros carregados pelo app.
 - Os dados ficam no IndexedDB do navegador, neste aparelho (base `ritmo-db`).
 - O consentimento é registrado nas configurações (`consentAt`, data e hora).

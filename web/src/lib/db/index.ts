@@ -1,5 +1,5 @@
 /**
- * Camada de dados local (contracts.md §3–§4). IndexedDB via Dexie, nada sai do aparelho.
+ * Camada de dados local (docs/contracts.md §3–§4). IndexedDB via Dexie, nada sai do aparelho.
  * Um check-in por (date, slot). Restauração valida TUDO antes de apagar qualquer coisa.
  */
 import Dexie, { type Table } from 'dexie';
@@ -18,7 +18,7 @@ export class RitmoError extends Error {
   }
 }
 
-/** Tipos de registro sincronizáveis (backend-contracts.md §3). */
+/** Tipos de registro sincronizáveis (docs/backend-contracts.md §3). */
 export type RecordType = 'checkIn' | 'episode' | 'note' | 'factor' | 'pause' | 'settings';
 /** Fila de saída do sync: uma entrada por registro alterado, chave `tipo:id`. */
 export interface OutboxEntry { key: string; queuedAt: ISODateTime }
