@@ -5,15 +5,30 @@
 const VERSION = 'ritmo-__BUILD_ID__';
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
-const PRECACHE = ['/hoje', '/icon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
+// Telas guardadas já na instalação, para abrirem sem internet mesmo logo depois de um deploy.
+// As rotas com parâmetro (um dia do histórico, uma seção de Ajustes) caem em /hoje se não foram visitadas.
+const ROUTES = ['/hoje', '/check-in', '/tendencias', '/padroes', '/historico', '/caderno', '/resumo', '/ajustes', '/pausa', '/bloqueio', '/onboarding'];
+const FILES = ['/icon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
+// JS e CSS que o HTML de cada tela referencia (<script src>, <link href>). Para em aspas, espaço e barra
+// invertida (payload RSC escapado). Parênteses fazem parte do caminho: app/(app)/tendencias/page-….js.
+const ASSET = /\/_next\/static\/[^"'\s\\]+/g;
+
+async function precache() {
+  const [pages, statics] = await Promise.all([caches.open(PAGES), caches.open(STATIC)]);
+  const assets = new Set();
+  await Promise.allSettled(FILES.map((url) => pages.add(url)));
+  await Promise.allSettled(ROUTES.map(async (url) => {
+    const res = await fetch(url, { cache: 'no-cache' });
+    if (!res.ok) return;
+    const html = await res.clone().text();
+    await pages.put(url, res);
+    for (const [path] of html.matchAll(ASSET)) assets.add(path);
+  }));
+  await Promise.allSettled([...assets].map((url) => statics.add(url)));
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(PAGES)
-      .then((cache) => Promise.allSettled(PRECACHE.map((url) => cache.add(url))))
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
