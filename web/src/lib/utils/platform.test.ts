@@ -97,23 +97,44 @@ describe('scheduleReminders', () => {
 describe('convite de instalação', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  it('guarda o convite do navegador, informa que está disponível e o usa uma vez só', async () => {
+  const invite = () => Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+    prompt: vi.fn(async () => {}),
+    userChoice: Promise.resolve({ outcome: 'accepted' as const }),
+  });
+
+  it('guarda o convite sem esconder o aviso do Chrome e o usa uma vez só', async () => {
     vi.stubGlobal('window', new EventTarget());
     const stop = listenInstallPrompt();
     expect(canPromptInstall()).toBe(false);
 
-    const ev = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
-      prompt: vi.fn(async () => {}),
-      userChoice: Promise.resolve({ outcome: 'accepted' as const }),
-    });
+    const ev = invite();
     window.dispatchEvent(ev);
-    expect(ev.defaultPrevented).toBe(true);
+    expect(ev.defaultPrevented).toBe(false);
     expect(canPromptInstall()).toBe(true);
 
     await expect(promptInstall()).resolves.toBe(true);
     expect(ev.prompt).toHaveBeenCalledOnce();
     expect(canPromptInstall()).toBe(false);
     await expect(promptInstall()).resolves.toBe(false);
+    stop();
+  });
+
+  it('usa o convite capturado antes do React montar (script do <head>)', async () => {
+    const ev = invite();
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { __ritmoInstall: ev }));
+    const stop = listenInstallPrompt();
+    expect(canPromptInstall()).toBe(true);
+    await expect(promptInstall()).resolves.toBe(true);
+    expect(ev.prompt).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('esquece o convite quando o app é instalado por outro caminho', () => {
+    vi.stubGlobal('window', new EventTarget());
+    const stop = listenInstallPrompt();
+    window.dispatchEvent(invite());
+    window.dispatchEvent(new Event('appinstalled'));
+    expect(canPromptInstall()).toBe(false);
     stop();
   });
 });

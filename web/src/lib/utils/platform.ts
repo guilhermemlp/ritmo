@@ -55,16 +55,30 @@ interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
-let deferredInstall: InstallPromptEvent | null = null;
+/**
+ * O convite fica em `window.__ritmoInstall`. O Chrome o dispara uma vez por carregamento, às vezes
+ * antes de o React montar: por isso o layout tem um script no <head> que já o guarda ali.
+ */
+type InstallWindow = Window & { __ritmoInstall?: InstallPromptEvent | null };
+const win = (): InstallWindow | undefined => (typeof window === 'undefined' ? undefined : (window as InstallWindow));
 
-/** Chamado uma vez no carregamento: guarda o convite de instalação do navegador. */
+/** Script inline do <head> (layout raiz): guarda o convite antes de qualquer JS do app. */
+export const INSTALL_CAPTURE_SCRIPT =
+  "addEventListener('beforeinstallprompt',function(e){window.__ritmoInstall=e});" +
+  "addEventListener('appinstalled',function(){window.__ritmoInstall=null});";
+
+/**
+ * Chamado uma vez no carregamento: continua guardando o convite (caso o script do <head> não tenha rodado).
+ * Não chama preventDefault: o aviso de instalação do próprio Chrome continua aparecendo.
+ */
 export function listenInstallPrompt(): () => void {
-  const onPrompt = (e: Event): void => {
-    e.preventDefault();
-    deferredInstall = e as InstallPromptEvent;
-  };
-  window.addEventListener('beforeinstallprompt', onPrompt);
-  return () => window.removeEventListener('beforeinstallprompt', onPrompt);
+  const w = win();
+  if (!w) return () => {};
+  const onPrompt = (e: Event): void => { w.__ritmoInstall = e as InstallPromptEvent; };
+  const onInstalled = (): void => { w.__ritmoInstall = null; };
+  w.addEventListener('beforeinstallprompt', onPrompt);
+  w.addEventListener('appinstalled', onInstalled);
+  return () => { w.removeEventListener('beforeinstallprompt', onPrompt); w.removeEventListener('appinstalled', onInstalled); };
 }
 
 /** Já está instalado como app (tela inicial ou janela própria). */
@@ -76,14 +90,15 @@ export function isInstalled(): boolean {
 
 /** O navegador já ofereceu a instalação (Chrome/Edge no Android e no computador). */
 export function canPromptInstall(): boolean {
-  return deferredInstall !== null;
+  return Boolean(win()?.__ritmoInstall);
 }
 
 /** Mostra o convite de instalação, se o navegador já ofereceu um. Devolve se foi aceito. */
 export async function promptInstall(): Promise<boolean> {
-  if (!deferredInstall) return false;
-  const ev = deferredInstall;
-  deferredInstall = null;
+  const w = win();
+  const ev = w?.__ritmoInstall;
+  if (!w || !ev) return false;
+  w.__ritmoInstall = null;
   await ev.prompt();
   const { outcome } = await ev.userChoice;
   return outcome === 'accepted';
