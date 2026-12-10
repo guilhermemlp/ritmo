@@ -6,7 +6,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useUi } from '@/components/AppShell';
-import { Icon, Seg } from '@/components/ui';
+import { Icon } from '@/components/ui';
 import { getSettings, updateSettings } from '@/lib/db';
 import {
   cloudConfigured, currentUser, deleteAccount, friendly, getClient, sendPasswordReset, signIn, signOut, signUp, updatePassword,
@@ -16,6 +16,7 @@ import { cloudTransport, useSyncStatus } from '@/lib/sync/useSync';
 
 const input = { height: 50, borderRadius: 14, border: '1px solid var(--line2)', background: 'var(--surface)', padding: '0 14px', width: '100%', color: 'var(--ink)' } as const;
 const MIN_PASSWORD = 8;
+const label = { display: 'grid', gap: 6, fontWeight: 600, fontSize: '.9rem' } as const;
 
 const when = (iso?: string): string => {
   if (!iso) return 'ainda não';
@@ -29,7 +30,10 @@ export function AccountPanel(): ReactNode {
   const router = useRouter();
   const { toast } = useUi();
   const { config, pending } = useSyncStatus();
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [mode, setMode] = useState<'in' | 'up' | 'forgot'>('in');
+  const [password2, setPassword2] = useState('');
+  const [show, setShow] = useState(false);
+  const [sent, setSent] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -73,7 +77,7 @@ export function AccountPanel(): ReactNode {
 
   if (recovery) {
     return (
-      <>
+      <div style={{ maxWidth: 520 }}>
         <p className="sub" style={{ margin: '8px 0 14px' }}>Escolha uma senha nova para a sua conta.</p>
         <input style={input} type="password" aria-label="Nova senha" placeholder={`Nova senha (mínimo ${MIN_PASSWORD} caracteres)`} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         <button type="button" className="btn primary" style={{ marginTop: 12 }} disabled={busy || password.length < MIN_PASSWORD} onClick={async () => {
@@ -87,13 +91,13 @@ export function AccountPanel(): ReactNode {
           } catch (e) { setMsg(friendly(e)); } finally { setBusy(false); }
         }}>Salvar nova senha</button>
         {msg && <p className="note" role="alert" style={{ marginTop: 10 }}>{msg}</p>}
-      </>
+      </div>
     );
   }
 
   if (config?.enabled) {
     return (
-      <>
+      <div style={{ maxWidth: 520 }}>
         <div className="banner" style={{ margin: '14px 0' }}><Icon n="cloud" s={20} /><span>Conectado como <b>{config.email ?? 'sua conta'}</b>. Tudo o que você registra é salvo na conta sozinho e aparece nos seus outros aparelhos.</span></div>
         <div className="card">
           <div className="kv"><span>Último salvamento</span><b>{when(config.lastSyncAt)}</b></div>
@@ -121,44 +125,94 @@ export function AccountPanel(): ReactNode {
             setBusy(true);
             try { await deleteAccount(); await disconnectAccount(); setConfirm(''); toast('Conta apagada.'); } catch (e) { toast(friendly(e)); } finally { setBusy(false); }
           }}><Icon n="trash" s={18} /> Apagar</button></div>
-      </>
+      </div>
     );
   }
 
   const emailOk = /\S+@\S+\.\S+/.test(email);
-  const valid = emailOk && password.length >= MIN_PASSWORD;
+  const go = (m: typeof mode): void => { setMode(m); setMsg(''); setSent(false); setPassword(''); setPassword2(''); };
+  const valid = mode === 'forgot'
+    ? emailOk
+    : emailOk && password.length >= MIN_PASSWORD && (mode === 'in' || password === password2);
+
   const submit = async (): Promise<void> => {
     setBusy(true); setMsg('');
     try {
+      if (mode === 'forgot') {
+        await sendPasswordReset(email.trim());
+        setSent(true);
+        return;
+      }
       if (mode === 'up') {
         const r = await signUp(email.trim(), password);
-        if (r === 'confirm') { setMsg(`Enviamos um link para ${email.trim()}. Abra o e-mail neste aparelho para confirmar e entrar.`); return; }
+        if (r === 'confirm') { setSent(true); return; }
       } else {
         await signIn(email.trim(), password);
       }
-      setPassword('');
+      setPassword(''); setPassword2('');
       await connect();
       toast('Pronto. Seus registros estão salvos na conta.');
     } catch (e) { setMsg(friendly(e)); } finally { setBusy(false); }
   };
 
+  const title = mode === 'in' ? 'Entrar na sua conta' : mode === 'up' ? 'Criar sua conta' : 'Recuperar a senha';
+  const action = mode === 'in' ? 'Entrar' : mode === 'up' ? 'Criar conta' : 'Enviar link';
+
   return (
-    <>
-      <p className="sub" style={{ margin: '8px 0 14px' }}>Com a conta, seus registros ficam salvos e aparecem em qualquer aparelho em que você entrar. Você entra uma vez e continua conectado até sair.</p>
-      <Seg label="Conta" value={mode} onChange={(m) => { setMode(m); setMsg(''); }} options={[['in', 'Entrar'], ['up', 'Criar conta']] as const} />
-      <form className="stack" style={{ marginTop: 14 }} onSubmit={(e) => { e.preventDefault(); if (valid && !busy) void submit(); }}>
-        <input style={input} type="email" aria-label="E-mail" placeholder="E-mail" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <input style={input} type="password" aria-label="Senha" placeholder={mode === 'up' ? `Senha (mínimo ${MIN_PASSWORD} caracteres)` : 'Senha'} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button type="submit" className="btn primary" disabled={!valid || busy}>{busy ? 'Aguarde…' : mode === 'up' ? 'Criar conta' : 'Entrar'}</button>
-      </form>
-      {msg && <p className="note" role="alert" style={{ marginTop: 10 }}>{msg}</p>}
-      {mode === 'in' && (
-        <button type="button" className="btn" style={{ marginTop: 8 }} disabled={busy || !emailOk} onClick={async () => {
-          setBusy(true); setMsg('');
-          try { await sendPasswordReset(email.trim()); setMsg(`Enviamos um link para ${email.trim()} para criar uma senha nova.`); } catch (e) { setMsg(friendly(e)); } finally { setBusy(false); }
-        }}>Esqueci a senha</button>
+    <div style={{ maxWidth: 420 }}>
+      <p className="sub" style={{ margin: '8px 0 18px' }}>Com a conta, seus registros ficam salvos e aparecem em qualquer aparelho em que você entrar. Você entra uma vez e continua conectado até sair.</p>
+      <div className="card">
+        <h2 style={{ font: '600 1.15rem var(--sans, inherit)', margin: '0 0 14px' }}>{title}</h2>
+        {sent ? (
+          <div role="status">
+            <p className="sub">
+              {mode === 'forgot'
+                ? <>Se houver uma conta com <b>{email.trim()}</b>, enviamos um link para criar uma senha nova. Abra o e-mail e toque no link.</>
+                : <>Enviamos um link de confirmação para <b>{email.trim()}</b>. Abra o e-mail e toque no link para ativar a conta e entrar.</>}
+            </p>
+            <button type="button" className="link" style={{ marginTop: 10 }} onClick={() => go('in')}>Voltar para entrar</button>
+          </div>
+        ) : (
+          <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); if (valid && !busy) void submit(); }}>
+            {mode === 'forgot' && <p className="sub" style={{ margin: 0 }}>Informe o e-mail da conta. Enviaremos um link para você criar uma senha nova.</p>}
+            <label style={label}>E-mail
+              <input style={input} type="email" name="email" autoComplete={mode === 'up' ? 'email' : 'username'} inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            {mode !== 'forgot' && (
+              <div style={label}>
+                <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label htmlFor="conta-senha">Senha</label>
+                  {mode === 'in' && <button type="button" className="link" style={{ minHeight: 0, margin: 0, padding: 0 }} onClick={() => go('forgot')}>Esqueci minha senha</button>}
+                </span>
+                <input id="conta-senha" style={input} type={show ? 'text' : 'password'} name="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+                {mode === 'up' && <small className="sub" style={{ fontWeight: 400 }}>Mínimo de {MIN_PASSWORD} caracteres.</small>}
+              </div>
+            )}
+            {mode === 'up' && (
+              <div style={label}>
+                <label htmlFor="conta-senha2">Confirmar senha</label>
+                <input id="conta-senha2" style={input} type={show ? 'text' : 'password'} name="password2" autoComplete="new-password" value={password2} onChange={(e) => setPassword2(e.target.value)} />
+                {password2 && password !== password2 && <small style={{ fontWeight: 400, color: 'var(--danger, #c0392b)' }}>As senhas não conferem.</small>}
+              </div>
+            )}
+            {mode !== 'forgot' && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '.9rem', cursor: 'pointer' }}>
+                <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Mostrar senha
+              </label>
+            )}
+            {msg && <p className="note" role="alert" style={{ margin: 0 }}>{msg}</p>}
+            <button type="submit" className="btn primary" disabled={!valid || busy}>{busy ? 'Aguarde…' : action}</button>
+          </form>
+        )}
+      </div>
+      {!sent && (
+        <p className="sub" style={{ marginTop: 14, textAlign: 'center' }}>
+          {mode === 'in'
+            ? <>Ainda não tem conta? <button type="button" className="link" style={{ minHeight: 0, margin: 0, padding: 0 }} onClick={() => go('up')}>Criar conta</button></>
+            : <>{mode === 'up' ? 'Já tem conta? ' : 'Lembrou a senha? '}<button type="button" className="link" style={{ minHeight: 0, margin: 0, padding: 0 }} onClick={() => go('in')}>Entrar</button></>}
+        </p>
       )}
       <p className="note" style={{ marginTop: 12 }}>Os registros ficam protegidos pela sua conta: só ela tem acesso. O que já está neste aparelho entra na conta quando você conectar.</p>
-    </>
+    </div>
   );
 }

@@ -1,10 +1,12 @@
 /** @type {import('next').NextConfig} */
+// A conta (Supabase) é a única origem externa liberada, e só quando configurada.
+const supabase = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').replace(/\/$/, '');
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
-  "connect-src 'self'",
+  `connect-src 'self'${supabase ? ` ${supabase}` : ''}`,
   "frame-ancestors 'none'",
 ].join('; ');
 

@@ -125,21 +125,31 @@ describe('/ajustes', () => {
     vi.unstubAllEnvs();
   });
 
-  it('conta: entrar e criar conta pedem e-mail válido e senha de 8 caracteres', async () => {
+  it('conta: entrar, criar conta e esqueci minha senha à vista, com validação', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://exemplo.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_teste');
     secao('conta');
-    const entrar = await screen.findByRole('button', { name: 'Entrar' });
+    expect(await screen.findByRole('heading', { name: 'Entrar na sua conta' })).toBeInTheDocument();
+    const entrar = screen.getByRole('button', { name: 'Entrar' });
     expect(entrar).toBeDisabled();
     await userEvent.type(screen.getByLabelText('E-mail'), 'pessoa@exemplo.com');
-    await userEvent.type(screen.getByLabelText('Senha'), '1234567');
-    expect(entrar).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Senha'), '8');
+    await userEvent.type(screen.getByLabelText('Senha'), '12345678');
     expect(entrar).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Esqueci a senha' })).toBeEnabled();
-    await userEvent.click(screen.getByRole('radio', { name: 'Criar conta' }));
-    expect(await screen.findByRole('button', { name: 'Criar conta' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Esqueci a senha' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
+    expect(await screen.findByRole('heading', { name: 'Criar sua conta' })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Senha'), '12345678');
+    await userEvent.type(screen.getByLabelText('Confirmar senha'), '12345679');
+    expect(screen.getByText('As senhas não conferem.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Criar conta' })).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText('Confirmar senha'));
+    await userEvent.type(screen.getByLabelText('Confirmar senha'), '12345678');
+    expect(screen.getByRole('button', { name: 'Criar conta' })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Esqueci minha senha' }));
+    expect(await screen.findByRole('heading', { name: 'Recuperar a senha' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enviar link' })).toBeEnabled();
     vi.unstubAllEnvs();
   });
 
