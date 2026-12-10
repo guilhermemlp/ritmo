@@ -2,7 +2,7 @@
 /** Registro de episódio em 1 toque, detalhes opcionais e ferramentas do momento (respirar, deixar passar, lista, apoio). */
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bars, Icon, pad } from '@/components/ui';
+import { Bars, Icon, Seg, pad } from '@/components/ui';
 import { useUi } from '@/components/AppShell';
 import { addEpisode, removeEpisode } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
@@ -74,9 +74,7 @@ export function EpisodeSheet({ onClose }: { onClose: () => void }): ReactNode {
       </div>
       <div className="pick" style={{ marginTop: 8 }}>{URG[urg - 1]}</div>
       <div className="sect">Quando</div>
-      <div className="seg" role="radiogroup" aria-label="Quando">
-        {['Agora', 'Há 1 hora', 'Mais cedo hoje'].map((t, i) => <button key={t} className={when === i ? 'on' : ''} onClick={() => setWhen(i)}>{t}</button>)}
-      </div>
+      <Seg label="Quando" value={when} onChange={setWhen} options={[[0, 'Agora'], [1, 'Há 1 hora'], [2, 'Mais cedo hoje']] as const} />
       <div style={{ height: 18 }} />
       <button className="btn warm" onClick={() => void save()}>Salvar</button>
       <button className="btn" onClick={() => setStep('detail')}>Adicionar detalhes</button>

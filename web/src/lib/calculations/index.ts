@@ -318,7 +318,9 @@ export function medAdherence(days: readonly DayRecord[], usesMedication: boolean
 /* ------------------------------- texto ---------------------------------- */
 /** Descrições neutras (NFR-14): sem "normal", sem diagnóstico, sem recomendação. */
 export const describe = {
-  sleepRegularity: (min: number): string => `Sua hora de dormir variou ±${Math.round(min)} min no período.`,
+  sleepRegularity: (min: number): string => Math.round(min) === 0
+    ? 'Sua hora de dormir foi a mesma em todo o período.'
+    : `Sua hora de dormir variou ±${Math.round(min)} min no período.`,
   explore: (e: ExposureKey, o: OutcomeKey, lag: 0 | 1 | 2, r: ExploreResult): string => {
     const when = ['Nos dias com', 'No dia seguinte a', 'Dois dias depois de'][lag] as string;
     const pct = o === 'episodeDay';

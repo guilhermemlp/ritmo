@@ -1,7 +1,7 @@
 'use client';
 /** Componentes visuais portados de prototype/ui.js: ícones, rostos, anel de 24 h e gráficos. */
 import Link from 'next/link';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 /** Baixa um arquivo gerado no aparelho (CSV, backup). */
 export function download(blob: Blob, name: string): void {
@@ -15,8 +15,21 @@ export function ViewSwitch({ on }: { on: 'h' | 'n' }): ReactNode {
   const base = { flex: 1, display: 'grid', placeItems: 'center', minHeight: 40, borderRadius: 12 } as const;
   return (
     <div className="seg" style={{ margin: '0 0 14px' }}>
-      <Link href="/historico" className={on === 'h' ? 'on' : ''} style={base}>Dias</Link>
-      <Link href="/caderno" className={on === 'n' ? 'on' : ''} style={base}>Caderno</Link>
+      <Link href="/historico" className={on === 'h' ? 'on' : ''} aria-current={on === 'h' ? 'page' : undefined} style={base}>Dias</Link>
+      <Link href="/caderno" className={on === 'n' ? 'on' : ''} aria-current={on === 'n' ? 'page' : undefined} style={base}>Caderno</Link>
+    </div>
+  );
+}
+
+/** Seletor segmentado de uma opção: o leitor de tela anuncia o grupo e qual está marcada. */
+export function Seg<T extends string | number>({ label, value, options, onChange, style }: {
+  label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; style?: CSSProperties;
+}): ReactNode {
+  return (
+    <div className="seg" role="radiogroup" aria-label={label} style={style}>
+      {options.map(([v, t]) => (
+        <button key={String(v)} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{t}</button>
+      ))}
     </div>
   );
 }

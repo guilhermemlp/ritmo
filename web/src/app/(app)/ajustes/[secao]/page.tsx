@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { useUi } from '@/components/AppShell';
-import { Icon, download } from '@/components/ui';
+import { Icon, Seg, download } from '@/components/ui';
 import { COPY } from '@/lib/copy/pt-BR';
 import { addDays, todayLocal } from '@/lib/dates';
 import { addFactor, createBackup, db, exportCsv, persistStorage, restoreBackup, toggleFactor, updateSettings, wipeAll } from '@/lib/db';
@@ -114,7 +114,8 @@ export default function SecaoPage(): ReactNode {
         <div className="sec"><h2>Como aparece um aviso</h2></div>
         <div className="notif"><span className="ap" style={{ background: s.privacy.discreet ? '#586870' : 'var(--accent)' }}><Icon n={s.privacy.discreet ? 'list' : 'sun'} s={20} /></span><div><b>{brand}</b><div className="sub">{s.privacy.discreet ? COPY.privacy.reminderNeutral : 'Hora do check-in da noite.'}</div></div></div>
         <div className="sec"><h2>Bloqueio automático</h2></div>
-        <div className="seg">{([0, 1, 5] as const).map((m) => <button key={m} className={s.privacy.autoLockMin === m ? 'on' : ''} onClick={() => up({ privacy: { ...s.privacy, autoLockMin: m } })}>{m === 0 ? 'Imediato' : `${m} min`}</button>)}</div>
+        <Seg label="Bloqueio automático" value={s.privacy.autoLockMin} onChange={(m) => up({ privacy: { ...s.privacy, autoLockMin: m } })}
+          options={[[0, 'Imediato'], [1, '1 min'], [5, '5 min']] as const} />
         <div style={{ height: 16 }} /><Link className="btn" href="/bloqueio" onClick={() => sessionStorage.removeItem('ritmo-unlocked')}><Icon n="lock" s={18} /> Bloquear agora</Link>
       </>
     );
@@ -143,9 +144,11 @@ export default function SecaoPage(): ReactNode {
     body = (
       <>
         <div className="sec"><h2>Tema</h2></div>
-        <div className="seg">{([['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Escuro']] as const).map(([k, t]) => <button key={k} className={s.theme === k ? 'on' : ''} onClick={() => up({ theme: k })}>{t}</button>)}</div>
+        <Seg label="Tema" value={s.theme} onChange={(k) => up({ theme: k })}
+          options={[['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Escuro']] as const} />
         <div className="sec"><h2>Tamanho do texto</h2></div>
-        <div className="seg">{([[1, 'A'], [1.1, 'A+'], [1.2, 'A++']] as const).map(([v, t]) => <button key={t} className={s.fontScale === v ? 'on' : ''} onClick={() => up({ fontScale: v })}>{t}</button>)}</div>
+        <Seg label="Tamanho do texto" value={s.fontScale} onChange={(v) => up({ fontScale: v })}
+          options={[[1, 'A'], [1.1, 'A+'], [1.2, 'A++']] as const} />
         <div className="list" style={{ marginTop: 18 }}><Sw on={s.motion} set={(v) => up({ motion: v })} label="Animações" sub="Desligue para reduzir movimento" /></div>
       </>
     );

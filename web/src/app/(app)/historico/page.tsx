@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { COPY } from '@/lib/copy/pt-BR';
 import { parseLocal, todayLocal } from '@/lib/dates';
 import { useDays } from '@/lib/hooks';
-import { Icon, ViewSwitch, fmtDur, ramp } from '@/components/ui';
+import { Icon, Seg, ViewSwitch, fmtDur, ramp } from '@/components/ui';
 import type { DayRecord } from '@/types';
 
 type Metric = 'energy' | 'mood' | 'agitation';
@@ -33,9 +33,8 @@ export default function HistoricoPage(): ReactNode {
       <div className="hdr"><div className="eyebrow">Histórico</div></div>
       <h1 className="title-lg">Seus dias</h1>
       <div style={{ marginTop: 16 }}><ViewSwitch on="h" /></div>
-      <div className="seg" style={{ margin: '0 0 12px' }}>
-        {([['energy', 'Energia'], ['mood', 'Humor'], ['agitation', 'Agitação']] as const).map(([m, t]) => <button key={m} className={k === m ? 'on' : ''} onClick={() => setK(m)}>{t}</button>)}
-      </div>
+      <Seg label="Medida do calendário" value={k} onChange={setK} style={{ margin: '0 0 12px' }}
+        options={[['energy', 'Energia'], ['mood', 'Humor'], ['agitation', 'Agitação']] as const} />
       <div className="cols2"><div>
         <div className="card">
           <div className="cal" role="group" aria-label="Calendário dos últimos dias">

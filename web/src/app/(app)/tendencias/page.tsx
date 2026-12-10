@@ -5,7 +5,7 @@ import { baselineBand, completionRate, deviations, mean, medAdherence, sleepRegu
 import { COPY } from '@/lib/copy/pt-BR';
 import { parseLocal } from '@/lib/dates';
 import { useDays, useSettings } from '@/lib/hooks';
-import { Icon, SleepChart, TrendChart, nf, toHours } from '@/components/ui';
+import { Icon, Seg, SleepChart, TrendChart, nf, toHours } from '@/components/ui';
 import type { DayRecord } from '@/types';
 
 type Metric = 'energy' | 'mood' | 'agitation' | 'anxiety' | 'all';
@@ -81,9 +81,8 @@ export default function TendenciasPage(): ReactNode {
     <>
       <div className="hdr"><div className="eyebrow">Tendências</div></div>
       <h1 className="title-lg">Seu ritmo<br />ao longo do tempo</h1>
-      <div className="seg" style={{ margin: '18px 0 12px' }} role="tablist">
-        {([[7, 'Semana'], [30, 'Mês'], [60, '60 dias']] as const).map(([v, t]) => <button key={v} className={range === v ? 'on' : ''} onClick={() => setRange(v)}>{t}</button>)}
-      </div>
+      <Seg label="Período" value={range} onChange={setRange} style={{ margin: '18px 0 12px' }}
+        options={[[7, 'Semana'], [30, 'Mês'], [60, '60 dias']] as const} />
       <div className="chips" style={{ marginBottom: 12 }}>
         {(Object.keys(META) as (keyof typeof META)[]).map((k) => <button key={k} className={`chip sm ${metric === k ? 'sel' : ''}`} aria-pressed={metric === k} onClick={() => setMetric(k)}>{META[k].name}</button>)}
         <button className={`chip sm ${metric === 'all' ? 'sel' : ''}`} aria-pressed={metric === 'all'} onClick={() => setMetric('all')}>Todos</button>

@@ -226,7 +226,8 @@ O app descreve padrões; **não responde** as perguntas de forma conclusiva nem 
 - NFR-06 LCP: 942 ms em `/onboarding` com Slow 4G e CPU 4x, viewport 390 px. ✔ Ressalva: servidor local, sem a latência real de rede.
 - Critério 5 (Lighthouse, mobile, `/onboarding`): Acessibilidade 100, Boas Práticas 100, SEO 100. Desempenho medido pelo trace acima. A categoria PWA não existe mais no Lighthouse atual; a instalação em Android e iOS continua pendente de teste em aparelho.
 - Critério 6: nenhuma requisição externa no carregamento (15 requisições, todas para a própria origem).
-- Não medido: as telas atrás do onboarding (precisam de dados), teste cronometrado com pessoas (NFR-01) e leitor de tela.
+- Telas internas com 35 dias de dados de exemplo (Lighthouse snapshot, mobile): Hoje, Check-in, Tendências, Padrões (Episódios e Explorar), Histórico, dia do Histórico, Caderno, Resumo, Ajustes, Ajustes → Aparência e Pausa, todas com 100 em Acessibilidade, Boas Práticas e SEO. Tendências começou com 94: o seletor de período era um `tablist` sem abas. Corrigido com o componente `Seg` (`radiogroup` + `aria-checked`), aplicado aos 7 seletores de opção; os 2 de navegação ganharam `aria-current`.
+- Não medido: teste cronometrado com pessoas (NFR-01), leitor de tela de verdade e instalação em aparelho.
 - Achado e corrigido: `web/` não tinha configuração de ESLint, então o lint nunca rodava. Agora há `eslint.config.mjs` (`next/core-web-vitals` + `next/typescript`) e `npm run lint`. Os 7 apontamentos foram corrigidos; o principal era um link do check-in que recarregava a página inteira.
 
 ## 7. Distribuição a terceiros (decidido: o app será distribuído)

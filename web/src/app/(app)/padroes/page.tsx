@@ -8,7 +8,7 @@ import {
 } from '@/lib/calculations';
 import { COPY } from '@/lib/copy/pt-BR';
 import { useDays, useEpisodes, useSettings } from '@/lib/hooks';
-import { Icon, nf } from '@/components/ui';
+import { Icon, Seg, nf } from '@/components/ui';
 import type { DayRecord, Episode } from '@/types';
 
 const OUT_LABEL: Record<string, string> = { completed: 'Concluí como queria', interrupted: 'Interrompi', not_completed: 'Não consegui concluir' };
@@ -87,7 +87,8 @@ function Explorar({ days }: { days: DayRecord[] }): ReactNode {
       <div className="sect">O que observar</div>
       <div className="chips">{(Object.keys(OUTCOMES) as OutcomeKey[]).map((k) => chip(OUTCOMES[k].label, o === k, () => setO(k)))}</div>
       <div className="sect">Quando olhar</div>
-      <div className="seg">{(['No mesmo dia', 'No dia seguinte', '2 dias depois'] as const).map((t, i) => <button key={t} className={lag === i ? 'on' : ''} onClick={() => setLag(i as 0 | 1 | 2)}>{t}</button>)}</div>
+      <Seg label="Defasagem" value={lag} onChange={setLag}
+        options={[[0, 'No mesmo dia'], [1, 'No dia seguinte'], [2, '2 dias depois']] as const} />
       <div className="card" style={{ marginTop: 16 }}>
         <div className="eyebrow">Resultado</div>
         {r.status === 'ok' ? (
@@ -122,8 +123,8 @@ function Inner(): ReactNode {
       <div className="hdr"><div className="eyebrow">Padrões</div></div>
       <h1 className="title-lg">O que se repete</h1>
       <div className="seg" style={{ margin: '18px 0 14px' }}>
-        <button className={aba === 'episodios' ? 'on' : ''} onClick={() => router.replace('/padroes?aba=episodios')}>Episódios</button>
-        <button className={aba === 'explorar' ? 'on' : ''} onClick={() => router.replace('/padroes?aba=explorar')}>Explorar</button>
+        <button type="button" className={aba === 'episodios' ? 'on' : ''} aria-current={aba === 'episodios' ? 'page' : undefined} onClick={() => router.replace('/padroes?aba=episodios')}>Episódios</button>
+        <button type="button" className={aba === 'explorar' ? 'on' : ''} aria-current={aba === 'explorar' ? 'page' : undefined} onClick={() => router.replace('/padroes?aba=explorar')}>Explorar</button>
       </div>
       <div id="pn">{aba === 'episodios' ? <Episodios eps={eps} days={days} /> : <Explorar days={days} />}</div>
     </>

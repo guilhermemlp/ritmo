@@ -119,7 +119,7 @@ describe('/ajustes', () => {
 
   it('aparência: tema escuro vale no documento', async () => {
     secao('aparencia');
-    await userEvent.click(await screen.findByRole('button', { name: 'Escuro' }));
+    await userEvent.click(await screen.findByRole('radio', { name: 'Escuro' }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
     expect((await getSettings()).theme).toBe('dark');
   });

@@ -247,5 +247,6 @@ suite('métricas simples', () => {
   });
   it('descrição da regularidade é neutra', () => {
     expect(describe.sleepRegularity(38.4)).toBe('Sua hora de dormir variou ±38 min no período.');
+    expect(describe.sleepRegularity(0.3)).toBe('Sua hora de dormir foi a mesma em todo o período.');
   });
 });
