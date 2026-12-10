@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextFireAt, reminderText, scheduleReminders } from './platform';
+import { canPromptInstall, listenInstallPrompt, nextFireAt, promptInstall, reminderText, scheduleReminders } from './platform';
 import type { Settings } from '@/types';
 
 const at = (iso: string): Date => new Date(iso);
@@ -91,5 +91,29 @@ describe('scheduleReminders', () => {
     stop();
     await vi.advanceTimersByTimeAsync(48 * 3600_000);
     expect(show).not.toHaveBeenCalled();
+  });
+});
+
+describe('convite de instalação', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('guarda o convite do navegador, informa que está disponível e o usa uma vez só', async () => {
+    vi.stubGlobal('window', new EventTarget());
+    const stop = listenInstallPrompt();
+    expect(canPromptInstall()).toBe(false);
+
+    const ev = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: vi.fn(async () => {}),
+      userChoice: Promise.resolve({ outcome: 'accepted' as const }),
+    });
+    window.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(canPromptInstall()).toBe(true);
+
+    await expect(promptInstall()).resolves.toBe(true);
+    expect(ev.prompt).toHaveBeenCalledOnce();
+    expect(canPromptInstall()).toBe(false);
+    await expect(promptInstall()).resolves.toBe(false);
+    stop();
   });
 });

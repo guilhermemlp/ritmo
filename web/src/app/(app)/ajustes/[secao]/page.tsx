@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useUi } from '@/components/AppShell';
 import { Icon, Seg, download } from '@/components/ui';
 import { COPY } from '@/lib/copy/pt-BR';
@@ -10,7 +10,7 @@ import { addDays, todayLocal } from '@/lib/dates';
 import { addFactor, createBackup, db, exportCsv, persistStorage, restoreBackup, toggleFactor, updateSettings, wipeAll } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
 import { hashPin } from '@/lib/pin';
-import { requestNotificationPermission } from '@/lib/utils/platform';
+import { canPromptInstall, isInstalled, promptInstall, requestNotificationPermission } from '@/lib/utils/platform';
 import { loadSampleData } from '@/lib/sample';
 import type { FactorKind, Settings, Slot } from '@/types';
 
@@ -28,6 +28,9 @@ export default function SecaoPage(): ReactNode {
   const { toast, brand } = useUi();
   const factors = useFactors();
   const [txt, setTxt] = useState('');
+  // Só existe no navegador: ler depois de montar evita diferença entre o HTML do servidor e o do aparelho.
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => { setInstalled(isInstalled()); }, []);
   const [txt2, setTxt2] = useState('');
   const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -154,7 +157,16 @@ export default function SecaoPage(): ReactNode {
     );
   } else if (secao === 'instalar') {
     title = 'Instalar o app';
-    body = <><div className="card" style={{ marginTop: 18 }}><b>iPhone</b><p className="sub">Toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p></div><div className="card"><b>Android</b><p className="sub">Toque em ⋮ e depois em “Instalar app”.</p></div></>;
+    body = <>
+      {installed
+        ?<div className="card" style={{ marginTop: 18 }}><b>O Ritmo já está instalado</b><p className="sub">Você está usando o app pela tela inicial.</p></div>
+        : <button type="button" className="btn primary" style={{ marginTop: 18 }} onClick={async () => {
+            if (!canPromptInstall()) { toast('Este navegador não ofereceu a instalação. Siga os passos abaixo.'); return; }
+            if (await promptInstall()) toast('Pronto. O Ritmo está na sua tela inicial.');
+          }}><Icon n="smartphone" s={18} /> Instalar o Ritmo</button>}
+      <div className="card" style={{ marginTop: 18 }}><b>iPhone</b><p className="sub">No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p></div>
+      <div className="card"><b>Android</b><p className="sub">No Chrome, toque em ⋮ e depois em “Instalar app” ou “Adicionar à tela inicial”. Se o link abriu dentro de outro app (WhatsApp, Gmail), escolha antes “Abrir no Chrome”. Na aba anônima a opção não aparece.</p></div>
+    </>;
   } else if (secao === 'ajuda') {
     title = 'Ajuda e apoio';
     body = (

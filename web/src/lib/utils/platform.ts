@@ -74,6 +74,11 @@ export function isInstalled(): boolean {
   return standalone || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
 
+/** O navegador já ofereceu a instalação (Chrome/Edge no Android e no computador). */
+export function canPromptInstall(): boolean {
+  return deferredInstall !== null;
+}
+
 /** Mostra o convite de instalação, se o navegador já ofereceu um. Devolve se foi aceito. */
 export async function promptInstall(): Promise<boolean> {
   if (!deferredInstall) return false;
