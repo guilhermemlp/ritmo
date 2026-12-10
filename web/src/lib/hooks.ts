@@ -1,5 +1,7 @@
 'use client';
+import { useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { scheduleReminders } from '@/lib/utils/platform';
 import { buildDays } from '@/lib/calculations';
 import { addDays, todayLocal } from '@/lib/dates';
 import { DEFAULT_SETTINGS, db, getSettings, listCheckIns, listEpisodes, listPauses } from '@/lib/db';
@@ -36,4 +38,19 @@ export function useFactors(): Factor[] | undefined {
 /** Quantos registros existem (para decidir o que mostrar no primeiro uso). */
 export function useCounts(): { checkIns: number; episodes: number } | undefined {
   return useLiveQuery(async () => ({ checkIns: await db().checkIns.count(), episodes: await db().episodes.count() }), []);
+}
+
+/** Agenda os lembretes enquanto o app estiver aberto; reagenda quando horários, modo discreto ou pausa mudam. */
+export function useReminders(settings: Settings, ready: boolean): void {
+  const key = JSON.stringify([settings.reminders, settings.privacy.discreet]);
+  useEffect(() => {
+    if (!ready) return;
+    const isPaused = async (): Promise<boolean> => {
+      const today = todayLocal();
+      return (await listPauses()).some((p) => p.startDate <= today && (!p.endDate || p.endDate >= today));
+    };
+    return scheduleReminders(settings, { isPaused });
+    // `key` cobre as mudanças relevantes; `settings` completo não precisa disparar novo agendamento.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, key]);
 }

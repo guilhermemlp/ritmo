@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { COPY } from '@/lib/copy/pt-BR';
 import { seedDefaults } from '@/lib/sample';
-import { useSettings } from '@/lib/hooks';
+import { useReminders, useSettings } from '@/lib/hooks';
 import { Icon } from '@/components/ui';
 import { EpisodeSheet } from '@/components/EpisodeSheet';
 
@@ -42,6 +42,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   const path = usePathname();
   const router = useRouter();
   const { settings, ready } = useSettings();
+  useReminders(settings, ready);
   const [sheet, setSheet] = useState<{ node: ReactNode; closing: boolean } | null>(null);
   const [toastMsg, setToastMsg] = useState<{ msg: string; action?: { label: string; run: () => void } } | null>(null);
   const [palette, setPalette] = useState(false);

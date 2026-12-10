@@ -46,6 +46,7 @@ export const COPY = {
     write: 'Escrever', saved: 'Salvo', deleted: 'Nota excluída.', undo: 'Desfazer',
   },
   privacy: { local: 'Seus dados ficam só neste aparelho. Nada é enviado para a internet.', reminderNeutral: 'Você tem um lembrete.' },
+  reminder: { morning: 'Hora do check-in da manhã.', midday: 'Hora de um registro rápido.', evening: 'Hora do check-in da noite.' },
   help: { support: 'Se você está em sofrimento, o CVV atende 24 horas, de graça, pelo 188.', crisisLine: 'Em crise, ligue para o 188.' },
 } as const;
 

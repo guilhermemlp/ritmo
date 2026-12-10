@@ -10,6 +10,7 @@ import { addDays, todayLocal } from '@/lib/dates';
 import { addFactor, createBackup, db, exportCsv, persistStorage, restoreBackup, toggleFactor, updateSettings, wipeAll } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
 import { hashPin } from '@/lib/pin';
+import { requestNotificationPermission } from '@/lib/utils/platform';
 import { loadSampleData } from '@/lib/sample';
 import type { FactorKind, Settings, Slot } from '@/types';
 
@@ -64,7 +65,7 @@ export default function SecaoPage(): ReactNode {
         <div className="list" style={{ marginTop: 18 }}>{(['morning', 'midday', 'evening'] as Slot[]).map((k) => (
           <div className="li" key={k}><span className="grow"><b>{NAME[k]}</b></span>
             <input type="time" aria-label={`Horário ${NAME[k]}`} value={s.reminders[k].time} onChange={(e) => up({ reminders: { ...s.reminders, [k]: { ...s.reminders[k], time: e.target.value } } })} style={{ height: 40, borderRadius: 10, border: '1px solid var(--line2)', background: 'var(--surface)', color: 'var(--ink)', padding: '0 8px' }} />
-            <button className="sw" role="switch" aria-checked={s.reminders[k].enabled} aria-label={NAME[k]} onClick={() => up({ reminders: { ...s.reminders, [k]: { ...s.reminders[k], enabled: !s.reminders[k].enabled } } })} /></div>
+            <button className="sw" role="switch" aria-checked={s.reminders[k].enabled} aria-label={NAME[k]} onClick={() => { const on = !s.reminders[k].enabled; up({ reminders: { ...s.reminders, [k]: { ...s.reminders[k], enabled: on } } }); if (on) void requestNotificationPermission(); }} /></div>
         ))}</div>
         <p className="note" style={{ marginTop: 12 }}>Instalar o app na tela inicial deixa os lembretes mais confiáveis. Com o modo discreto, o texto do aviso é neutro: “{COPY.privacy.reminderNeutral}”.</p>
       </>

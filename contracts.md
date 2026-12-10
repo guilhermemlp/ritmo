@@ -141,7 +141,7 @@ Entrada comum: `{ days: DayRecord[]; pauses: PauseRange[] }`. `DayRecord` é a v
 
 ## 7. Plataforma
 
-**Hoje:** `persistStorage` (em `src/lib/db/index.ts`) e o service worker (`public/sw.js`, registrado por `RegisterSW`) para uso offline; manifest e ícones PNG para instalação. **Ainda não existe** `src/lib/utils/platform.ts`: o contrato abaixo vale para lembretes, que estão pendentes.
+**Hoje:** `persistStorage` (em `src/lib/db/index.ts`) e o service worker (`public/sw.js`, registrado por `RegisterSW`) para uso offline; manifest e ícones PNG para instalação. **Lembretes:** implementados em `src/lib/utils/platform.ts` (`scheduleReminders` com `useReminders` no `AppShell`). Best effort: sem servidor de push, o aviso dispara enquanto o app está aberto ou em segundo plano; instalar o app torna o aviso mais confiável. A permissão é pedida só ao ativar o primeiro lembrete; dia de pausa pula o aviso.
 
 `requestNotificationPermission`, `scheduleReminders` (best effort), `persistStorage`, `isInstalled`, `promptInstall`. Permissão só ao ativar o primeiro lembrete. Texto neutro; com modo discreto, "Você tem um lembrete." Camada trocável por Capacitor em [F2].
 
