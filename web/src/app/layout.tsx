@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 import { RegisterSW } from '@/components/RegisterSW';
 import { INSTALL_CAPTURE_SCRIPT } from '@/lib/utils/platform';
+import { THEME_BG } from '@/lib/theme-colors';
 
 export const metadata: Metadata = {
   title: 'Ritmo',
@@ -11,7 +12,18 @@ export const metadata: Metadata = {
   icons: { apple: '/icons/apple-touch-icon.png' },
 };
 
-export const viewport: Viewport = { themeColor: '#F5F2EC', width: 'device-width', initialScale: 1 };
+// viewportFit cover: o app vai até as bordas (atrás das barras do sistema); o CSS já recua o
+// conteúdo com env(safe-area-inset-*). A cor das barras segue o tema do sistema na primeira
+// carga; depois o AppShell aplica o tema escolhido em Ajustes.
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: THEME_BG.light },
+    { media: '(prefers-color-scheme: dark)', color: THEME_BG.dark },
+  ],
+};
 
 export default function RootLayout({ children }: { children: ReactNode }): ReactNode {
   return (

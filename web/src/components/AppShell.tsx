@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { COPY } from '@/lib/copy/pt-BR';
 import { seedDefaults } from '@/lib/sample';
+import { THEME_BG } from '@/lib/theme-colors';
 import { useReminders, useSettings } from '@/lib/hooks';
 import { Icon } from '@/components/ui';
 import { EpisodeSheet } from '@/components/EpisodeSheet';
@@ -53,6 +54,11 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   useEffect(() => {
     const dark = settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    // Barras do sistema (status e navegação no app instalado) com a mesma cor do fundo do app.
+    // Sem `media`: o tema escolhido em Ajustes vale mais que o do sistema.
+    const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+    const targets = metas.length ? [...metas] : [document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'theme-color' }))];
+    for (const m of targets) { m.content = dark ? THEME_BG.dark : THEME_BG.light; m.removeAttribute('media'); }
     document.documentElement.style.setProperty('--fs', String(settings.fontScale));
     document.documentElement.dataset.motion = settings.motion ? 'on' : 'off';
     document.title = settings.privacy.discreet ? 'Notas' : 'Ritmo';

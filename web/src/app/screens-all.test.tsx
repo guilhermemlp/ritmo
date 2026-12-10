@@ -129,6 +129,10 @@ describe('/ajustes', () => {
     await userEvent.click(await screen.findByRole('radio', { name: 'Escuro' }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
     expect((await getSettings()).theme).toBe('dark');
+    // As barras do sistema (status e navegação) seguem o tema do app, não o bege fixo.
+    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+    expect(metas.length).toBeGreaterThan(0);
+    for (const m of metas) { expect(m.content).toBe('#0D1315'); expect(m.getAttribute('media')).toBeNull(); }
   });
 
   it('privacidade: define o PIN guardando só o hash', async () => {
