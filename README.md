@@ -46,11 +46,15 @@ npm run dev        # http://localhost:3000
 
 ## Publicação
 
-Hospedado na Vercel (projeto `ritmo`, pasta `web/`). Para publicar a partir da sua máquina:
+Hospedado na Vercel (projeto `ritmo`, ligado a este repositório, diretório raiz `web`):
+
+- **push na `main`** publica em produção automaticamente;
+- **push em outra branch** gera um preview, protegido por login da Vercel.
+
+Para publicar sem passar pelo Git, rode da **raiz do repositório** (não de `web/`):
 
 ```bash
-cd web
-vercel deploy          # preview, protegido por login da Vercel
+vercel deploy          # preview
 vercel deploy --prod   # produção
 ```
 
