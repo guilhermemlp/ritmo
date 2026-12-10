@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import {
   RitmoDB, addEpisode, db, getSettings, listCheckIns, listEpisodes, listNotes, removeEpisode, saveBlock, updateEpisode,
-  updateSettings, upsertNote, useDb, DEFAULT_SETTINGS,
+  updateSettings, upsertNote, setDb, DEFAULT_SETTINGS,
 } from '@/lib/db';
 import type { CheckIn, Settings } from '@/types';
 import { SyncCryptoError, deriveSyncKeys, newSalt, open, seal } from './crypto';
@@ -93,19 +93,19 @@ describe('sync entre dois aparelhos', () => {
       upsert: async (rows) => { sent.push(...rows); return server.upsert(rows); },
     };
 
-    const A = device(); useDb(A);
+    const A = device(); setDb(A);
     await saveBlock('2026-03-01', 'morning', 'mood', { value: 4 });
     await upsertNote({ text: 'segredo da nota' });
     const session = await enableSync(PHRASE, transport, undefined, FAST);
 
-    const B = device(); useDb(B);
+    const B = device(); setDb(B);
     await enableSync(PHRASE, transport, session.code, FAST);
     expect(await listCheckIns(RANGE)).toHaveLength(1);
     expect((await listNotes())[0]?.text).toBe('segredo da nota');
     await saveBlock('2026-03-02', 'evening', 'sleep', { rest: 3 });
     await syncNow(session.keys, transport); // B envia
 
-    useDb(A);
+    setDb(A);
     await syncNow(session.keys, transport); // A recebe
     expect(await listCheckIns(RANGE)).toHaveLength(2);
     expect(JSON.stringify(sent)).not.toContain('segredo');
@@ -114,20 +114,20 @@ describe('sync entre dois aparelhos', () => {
 
   it('mesmo (data, slot) criado nos dois aparelhos vira um só, com os blocos de ambos', async () => {
     const transport = memoryTransport();
-    const A = device(); useDb(A);
+    const A = device(); setDb(A);
     const session = await enableSync(PHRASE, transport, undefined, FAST);
-    const B = device(); useDb(B);
+    const B = device(); setDb(B);
     await enableSync(PHRASE, transport, session.code, FAST);
 
-    useDb(A); await saveBlock('2026-03-05', 'morning', 'mood', { value: 2 });
-    useDb(B); await saveBlock('2026-03-05', 'morning', 'sleep', { rest: 4 });
+    setDb(A); await saveBlock('2026-03-05', 'morning', 'mood', { value: 2 });
+    setDb(B); await saveBlock('2026-03-05', 'morning', 'sleep', { rest: 4 });
 
-    useDb(A); await syncNow(session.keys, transport);
-    useDb(B); await syncNow(session.keys, transport);
-    useDb(A); await syncNow(session.keys, transport);
+    setDb(A); await syncNow(session.keys, transport);
+    setDb(B); await syncNow(session.keys, transport);
+    setDb(A); await syncNow(session.keys, transport);
 
     for (const dev of [A, B]) {
-      useDb(dev);
+      setDb(dev);
       const rows = await listCheckIns({ from: '2026-03-05', to: '2026-03-05' });
       expect(rows).toHaveLength(1);
       expect(rows[0]?.answers.mood?.value).toBe(2);
@@ -137,43 +137,43 @@ describe('sync entre dois aparelhos', () => {
 
   it('apagar no aparelho A remove no B', async () => {
     const transport = memoryTransport();
-    const A = device(); useDb(A);
+    const A = device(); setDb(A);
     const ep = await addEpisode({ occurredAt: '2026-03-03T10:00:00.000Z', urgency: 3, before: ['tensão'] });
     const session = await enableSync(PHRASE, transport, undefined, FAST);
-    const B = device(); useDb(B);
+    const B = device(); setDb(B);
     await enableSync(PHRASE, transport, session.code, FAST);
     expect(await listEpisodes(RANGE)).toHaveLength(1);
 
-    useDb(A); await removeEpisode(ep.id); await syncNow(session.keys, transport);
-    useDb(B); await syncNow(session.keys, transport);
+    setDb(A); await removeEpisode(ep.id); await syncNow(session.keys, transport);
+    setDb(B); await syncNow(session.keys, transport);
     expect(await listEpisodes(RANGE)).toHaveLength(0);
   });
 
   it('edição local pendente não é sobrescrita pelo que vem do servidor', async () => {
     const transport = memoryTransport();
-    const A = device(); useDb(A);
+    const A = device(); setDb(A);
     const ep = await addEpisode({ occurredAt: '2026-03-04T10:00:00.000Z', urgency: 2, before: [] });
     const session = await enableSync(PHRASE, transport, undefined, FAST);
-    const B = device(); useDb(B);
+    const B = device(); setDb(B);
     await enableSync(PHRASE, transport, session.code, FAST);
 
-    useDb(A); await updateEpisode(ep.id, { after: 'do A' }); await syncNow(session.keys, transport);
-    useDb(B); await updateEpisode(ep.id, { outcome: 'completed' }); // ainda não enviado
+    setDb(A); await updateEpisode(ep.id, { after: 'do A' }); await syncNow(session.keys, transport);
+    setDb(B); await updateEpisode(ep.id, { outcome: 'completed' }); // ainda não enviado
     await syncNow(session.keys, transport);
 
     const final = (await listEpisodes(RANGE))[0];
     expect(final?.outcome).toBe('completed');
-    useDb(A); await syncNow(session.keys, transport);
+    setDb(A); await syncNow(session.keys, transport);
     expect((await listEpisodes(RANGE))[0]?.outcome).toBe('completed');
   });
 
   it('frase errada abre um espaço vazio separado e não mexe nos dados locais', async () => {
     const transport = memoryTransport();
-    const A = device(); useDb(A);
+    const A = device(); setDb(A);
     await saveBlock('2026-03-06', 'morning', 'mood', { value: 3 });
     const session = await enableSync(PHRASE, transport, undefined, FAST);
 
-    const B = device(); useDb(B);
+    const B = device(); setDb(B);
     await saveBlock('2026-03-07', 'morning', 'mood', { value: 1 });
     await enableSync('outra frase igualmente longa', transport, session.code, FAST);
     const mine = await listCheckIns(RANGE);
@@ -181,7 +181,7 @@ describe('sync entre dois aparelhos', () => {
   });
 
   it('sem sync ligado, nada entra na fila de envio', async () => {
-    const A = device(); useDb(A);
+    const A = device(); setDb(A);
     await saveBlock('2026-03-08', 'morning', 'mood', { value: 3 });
     await updateSettings({ mode: 'complete' });
     expect(await db().outbox.count()).toBe(0);
@@ -189,7 +189,7 @@ describe('sync entre dois aparelhos', () => {
 
   it('desligar o sync mantém os dados locais e para de enfileirar', async () => {
     const transport = memoryTransport();
-    const A = device(); useDb(A);
+    const A = device(); setDb(A);
     await enableSync(PHRASE, transport, undefined, FAST);
     await disableSync();
     await saveBlock('2026-03-09', 'morning', 'mood', { value: 3 });
@@ -199,7 +199,7 @@ describe('sync entre dois aparelhos', () => {
 
   it('apagar o espelho na nuvem não toca nos dados locais', async () => {
     const transport = memoryTransport();
-    const A = device(); useDb(A);
+    const A = device(); setDb(A);
     await saveBlock('2026-03-10', 'morning', 'mood', { value: 3 });
     const session = await enableSync(PHRASE, transport, undefined, FAST);
     await deleteRemoteSpace(session.keys, transport);

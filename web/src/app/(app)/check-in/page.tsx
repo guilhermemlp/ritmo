@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useUi } from '@/components/AppShell';
@@ -202,7 +203,7 @@ function CheckInInner(): ReactNode {
       <div className="bks">{std.map(card)}</div>
       <div className="eyebrow" style={{ marginTop: 32 }}>Opcionais</div>
       <h2 className="title" style={{ margin: '6px 0 4px', fontSize: '1.6rem' }}>{COPY.checkIn.optionalTitle}</h2>
-      <p className="sub" style={{ marginBottom: 14 }}>{COPY.checkIn.optionalSubtitle} <a className="link" href="/ajustes/blocos">Gerenciar blocos</a></p>
+      <p className="sub" style={{ marginBottom: 14 }}>{COPY.checkIn.optionalSubtitle} <Link className="link" href="/ajustes/blocos">Gerenciar blocos</Link></p>
       {opt.length ? <div className="bks">{opt.map(card)}</div> : <div className="card flat"><p className="sub">Nenhum bloco opcional ativado.</p></div>}
       <div className="pfoot">
         <div className="pbar" role="progressbar" aria-label="Blocos com registro" aria-valuemin={0} aria-valuemax={list.length} aria-valuenow={done}><i style={{ width: `${(done / list.length) * 100}%` }} /></div>

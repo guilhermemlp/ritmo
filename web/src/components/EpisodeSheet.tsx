@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bars, Icon, pad } from '@/components/ui';
 import { useUi } from '@/components/AppShell';
-import { addEpisode, removeEpisode, updateEpisode } from '@/lib/db';
+import { addEpisode, removeEpisode } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
 import type { Episode, Scale5 } from '@/types';
 

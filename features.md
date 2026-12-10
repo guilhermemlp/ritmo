@@ -221,6 +221,14 @@ O app descreve padrões; **não responde** as perguntas de forma conclusiva nem 
 9. Explorar e painel de episódios mostram n e bloqueiam análise abaixo dos mínimos (21 dias / 5 episódios).
 10. PDF gerado offline, com opção de omitir episódios; app protegido por PIN/biometria e com modo discreto.
 
+**Medição em 2026-12-10** (build de produção local, `next start`):
+- NFR-06 tamanho: JS inicial de 103 a 167 KB por rota (limite 200 KB). ✔
+- NFR-06 LCP: 942 ms em `/onboarding` com Slow 4G e CPU 4x, viewport 390 px. ✔ Ressalva: servidor local, sem a latência real de rede.
+- Critério 5 (Lighthouse, mobile, `/onboarding`): Acessibilidade 100, Boas Práticas 100, SEO 100. Desempenho medido pelo trace acima. A categoria PWA não existe mais no Lighthouse atual; a instalação em Android e iOS continua pendente de teste em aparelho.
+- Critério 6: nenhuma requisição externa no carregamento (15 requisições, todas para a própria origem).
+- Não medido: as telas atrás do onboarding (precisam de dados), teste cronometrado com pessoas (NFR-01) e leitor de tela.
+- Achado e corrigido: `web/` não tinha configuração de ESLint, então o lint nunca rodava. Agora há `eslint.config.mjs` (`next/core-web-vitals` + `next/typescript`) e `npm run lint`. Os 7 apontamentos foram corrigidos; o principal era um link do check-in que recarregava a página inteira.
+
 ## 7. Distribuição a terceiros (decidido: o app será distribuído)
 
 Pendentes antes de qualquer lançamento público:

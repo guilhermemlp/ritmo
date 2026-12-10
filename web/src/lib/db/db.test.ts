@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   CSV_HEADER, DEFAULT_SETTINGS, RitmoDB, RitmoError, addEpisode, addFactor, completeCheckIn, createBackup, endPause, exportCsv,
   getCheckIn, getSettings, listCheckIns, listEpisodes, listFactors, listNotes, listPauses, removeEpisode, removeNote,
-  restoreBackup, saveBlock, startPause, toggleFactor, updateEpisode, updateSettings, upsertNote, useDb, wipeAll, db,
+  restoreBackup, saveBlock, startPause, toggleFactor, updateEpisode, updateSettings, upsertNote, setDb, wipeAll, db,
 } from './index';
 
 let n = 0;
 beforeEach(() => {
-  useDb(new RitmoDB(`ritmo-test-${n++}`));
+  setDb(new RitmoDB(`ritmo-test-${n++}`));
 });
 
 const text = async (b: Blob): Promise<string> => b.text();

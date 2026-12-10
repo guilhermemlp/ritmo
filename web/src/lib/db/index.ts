@@ -91,12 +91,12 @@ export class RitmoDB extends Dexie {
 }
 
 let instance: RitmoDB | undefined;
-/** Instância única (lazy, só no navegador). Testes podem trocar com `useDb`. */
+/** Instância única (lazy, só no navegador). Testes podem trocar com `setDb`. */
 export function db(): RitmoDB {
   instance ??= new RitmoDB();
   return instance;
 }
-export function useDb(next: RitmoDB | undefined): void {
+export function setDb(next: RitmoDB | undefined): void {
   instance = next;
 }
 

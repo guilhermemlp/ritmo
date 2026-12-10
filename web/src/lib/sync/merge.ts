@@ -54,6 +54,7 @@ export function mergeSettings(local: Settings, remote: Settings): Settings {
 
 /** Versão que sai do aparelho: nunca leva o hash do PIN. */
 export function settingsPayload(s: Settings): Omit<Settings, 'privacy'> & { privacy: Omit<Settings['privacy'], 'pinHash'> } {
-  const { pinHash: _drop, ...privacy } = s.privacy;
+  const privacy = { ...s.privacy };
+  delete privacy.pinHash;
   return { ...s, privacy };
 }

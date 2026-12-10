@@ -17,7 +17,7 @@ export interface RemoteRow {
   ciphertext: string;
 }
 
-export interface OutgoingRow extends Omit<RemoteRow, 'updatedAt'> {}
+export type OutgoingRow = Omit<RemoteRow, 'updatedAt'>;
 
 export interface SyncTransport {
   upsert(rows: OutgoingRow[]): Promise<void>;
