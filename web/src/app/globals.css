@@ -92,6 +92,8 @@ h3{font:600 1rem var(--sans)}
 .sec{margin:26px 2px 10px;display:flex;justify-content:space-between;align-items:baseline}
 .sec h2{font:600 .72rem var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
 .sec a,.link{color:var(--accent);font-weight:600;font-size:.88rem;cursor:pointer}
+/* Links soltos: pelo menos 24 px de altura para tocar (WCAG 2.5.8), sem mudar o alinhamento. */
+.sec a,a.link{display:inline-block;padding:5px 0;margin:-5px 0}
 button.link{min-height:44px;min-width:44px;padding:0 12px;margin:0 -12px;display:inline-flex;align-items:center;justify-content:center}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:12px 20px;border-radius:20px;font-weight:600;background:var(--surface);border:1px solid var(--line2);transition:transform .25s var(--spring),box-shadow .25s,background .2s}
 .btn:active{transform:scale(.975)}
@@ -116,6 +118,8 @@ html[data-theme="dark"] .seg{background:var(--surface2)}
 .sw[aria-checked="true"]{background:var(--accent)}.sw[aria-checked="true"]::after{transform:translateX(20px)}
 .list{background:var(--surface);border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:var(--shadow)}
 .li{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:12px 16px;border-bottom:1px solid var(--line);transition:background .15s}
+/* `span.li` só alinha o ícone redondo dentro de cartões: sem a linha divisória das listas. */
+span.li{border-bottom:0}
 .li:last-child{border:0}.li:active{background:var(--line)}
 .li .bub{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
 .li .bub.n{background:var(--night-soft);color:var(--night)}.li .bub.s{background:var(--sand-soft);color:var(--sand)}.li .bub.y{background:var(--sun-soft);color:var(--sun)}

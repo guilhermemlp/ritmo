@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useUi } from '@/components/AppShell';
 import { Dial, Icon } from '@/components/ui';
@@ -37,7 +36,6 @@ function Art({ n }: { n: number }): ReactNode {
 }
 
 export default function OnboardingPage(): ReactNode {
-  const router = useRouter();
   const { brand } = useUi();
   const [step, setStep] = useState(0); // 0-3 introdução · 4 privacidade · 5 ajuste
   const [mode, setMode] = useState<'essential' | 'complete'>('essential');
@@ -56,7 +54,7 @@ export default function OnboardingPage(): ReactNode {
       onboardingDone: true, consentAt: new Date().toISOString(), mode, usesMedication: med,
       privacy: { discreet },
     });
-    router.replace('/hoje');
+    // A ida para /hoje fica com o AppShell, quando ele vir onboardingDone (ver AppShell).
   };
   const sw = (on: boolean, set: (v: boolean) => void, label: string): ReactNode => (
     <div className="li"><span className="grow">{label}</span><button className="sw" role="switch" aria-checked={on} aria-label={label} onClick={() => set(!on)} /></div>

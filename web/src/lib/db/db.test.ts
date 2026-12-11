@@ -86,6 +86,12 @@ describe('caderno', () => {
     await removeNote(a.id);
     expect(await listNotes()).toHaveLength(1);
   });
+
+  it('o humor da nota pode ser desmarcado; omitido, fica o anterior', async () => {
+    const n = await upsertNote({ text: 'x', mood: 2 });
+    expect((await upsertNote({ id: n.id, text: 'x y' })).mood).toBe(2);
+    expect((await upsertNote({ id: n.id, text: 'x y', mood: undefined })).mood).toBeUndefined();
+  });
 });
 
 describe('fatores e pausas', () => {

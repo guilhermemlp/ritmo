@@ -301,6 +301,15 @@ describe('/onboarding', () => {
   });
 });
 
+describe('primeiro uso: navegação feita pelo AppShell', () => {
+  it('com o onboarding concluído, /onboarding segue para /hoje', async () => {
+    await updateSettings({ onboardingDone: true });
+    route.path = '/onboarding';
+    renderInShell(<OnboardingPage />);
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/hoje'));
+  });
+});
+
 describe('/onboarding — fluxo completo', () => {
   const abrir = (): void => { route.path = '/onboarding'; renderInShell(<OnboardingPage />); };
 
@@ -315,6 +324,8 @@ describe('/onboarding — fluxo completo', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Completo/ }));
     await userEvent.click(screen.getByRole('button', { name: /Ir para o/ }));
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/hoje'));
+    // Nunca volta ao início do onboarding (bug: a leitura atrasada dos ajustes mandava de volta).
+    expect(nav.replace).not.toHaveBeenCalledWith('/onboarding');
     const s = await getSettings();
     expect(s.onboardingDone).toBe(true);
     expect(s.mode).toBe('complete');
@@ -363,7 +374,9 @@ describe('/check-in — concluir', () => {
     unmount();
     route.path = '/hoje'; route.search = '';
     renderInShell(<HojePage />);
-    expect(await screen.findByText('Registro concluído.')).toBeInTheDocument();
+    expect(await screen.findByText('Check-in da noite concluído.')).toBeInTheDocument();
+    // O cartão oferece o ajuste que o texto promete.
+    expect(screen.getByRole('link', { name: 'Ajustar check-in da noite' })).toHaveAttribute('href', '/check-in?slot=evening');
     vi.useRealTimers();
   });
 });

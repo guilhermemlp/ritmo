@@ -66,11 +66,11 @@ describe('scheduleReminders', () => {
     expect(show).toHaveBeenCalledTimes(2);
   });
 
-  it('no modo discreto, usa o texto neutro', async () => {
+  it('no modo discreto, usa o título e o texto neutros', async () => {
     const show = vi.fn();
     scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: true } }, { show });
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(show).toHaveBeenCalledWith('Ritmo', 'Você tem um lembrete.');
+    expect(show).toHaveBeenCalledWith('Notas', 'Você tem um lembrete.');
   });
 
   it('em dia de pausa não mostra, mas continua agendado', async () => {

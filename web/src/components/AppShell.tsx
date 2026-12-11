@@ -7,6 +7,7 @@ import { COPY } from '@/lib/copy/pt-BR';
 import { seedDefaults } from '@/lib/sample';
 import { THEME_BG } from '@/lib/theme-colors';
 import { useReminders, useSettings } from '@/lib/hooks';
+import { getSettings } from '@/lib/db';
 import { useAutoSync } from '@/lib/sync/useSync';
 import { Icon } from '@/components/ui';
 import { EpisodeSheet } from '@/components/EpisodeSheet';
@@ -71,8 +72,17 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   useEffect(() => { if (ready) void seedDefaults(); }, [ready]);
   useEffect(() => {
     if (!ready) return;
+    const onOnboarding = path.startsWith('/onboarding');
+    // Concluído: quem está no onboarding segue para o app. É o AppShell que navega ao fim do
+    // primeiro uso (o onboarding e a conta só gravam), para não depender de qual leitura chega antes.
+    if (settings.onboardingDone) { if (onOnboarding) router.replace('/hoje'); return; }
     // A volta do e-mail da conta (confirmação ou nova senha) chega em /ajustes/conta: não desviar.
-    if (!settings.onboardingDone && !path.startsWith('/ajustes/conta')) router.replace('/onboarding');
+    if (onOnboarding || path.startsWith('/ajustes/conta')) return;
+    // O valor lido aqui pode estar um passo atrás de uma gravação recém-feita (fim do onboarding,
+    // entrada numa conta com registros): confere no banco antes de mandar de volta ao início.
+    let alive = true;
+    void getSettings().then((s) => { if (alive && !s.onboardingDone) router.replace('/onboarding'); });
+    return () => { alive = false; };
   }, [ready, settings.onboardingDone, router, path]);
 
   const reduced = (): boolean => !settings.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;

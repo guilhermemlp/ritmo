@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useUi } from '@/components/AppShell';
 import { Icon, Seg, download } from '@/components/ui';
 import { COPY, tagLabel } from '@/lib/copy/pt-BR';
 import { addDays, todayLocal } from '@/lib/dates';
-import { addFactor, createBackup, exportCsv, persistStorage, restoreBackup, toggleFactor, updateSettings, wipeAll } from '@/lib/db';
+import { addFactor, createBackup, db, exportCsv, previewBackup, persistStorage, restoreBackup, toggleFactor, updateSettings, wipeAll } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
 import { canPromptInstall, isInstalled, promptInstall, requestNotificationPermission } from '@/lib/utils/platform';
 import { loadSampleData } from '@/lib/sample';
@@ -38,6 +39,14 @@ export default function SecaoPage(): ReactNode {
   const [confirm, setConfirm] = useState('');
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const syncOn = !!useSyncStatus().config?.enabled;
+  // Ações que substituem tudo o que está no aparelho pedem um segundo toque quando já há registros.
+  const records = useLiveQuery(async () => (await db().checkIns.count()) + (await db().episodes.count()) + (await db().notes.count()), []);
+  const [sampleArmed, setSampleArmed] = useState(false);
+  const [restoreFile, setRestoreFile] = useState<{ name: string; text: string; total: number } | null>(null);
+  const doRestore = async (text: string): Promise<void> => {
+    try { const r = await restoreBackup(text); toast(`Restaurado: ${r.checkIns} check-ins, ${r.episodes} episódios, ${r.notes} notas.`); } catch (err) { toast((err as Error).message); }
+  };
+  const doSample = async (): Promise<void> => { await loadSampleData(); toast('Dados de exemplo carregados (fictícios).'); router.push('/hoje'); };
   const up = (p: Partial<Omit<Settings, 'id' | 'schemaVersion'>>): void => { void updateSettings(p); };
 
   let body: ReactNode = null, title = 'Ajustes';
@@ -124,9 +133,36 @@ export default function SecaoPage(): ReactNode {
         <button className="btn" onClick={async () => { download(await exportCsv(range), `ritmo_${range.to}.csv`); toast('CSV exportado.'); }}><Icon n="download" s={18} /> Exportar CSV</button>
         <button className="btn" onClick={async () => { download(await createBackup(), `ritmo-backup_${todayLocal()}.json`); toast('Backup gerado.'); }}><Icon n="download" s={18} /> Fazer backup (JSON)</button>
         <label className="btn" style={{ cursor: 'pointer' }}><Icon n="upload" s={18} /> Restaurar backup
-          <input type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const r = await restoreBackup(await f.text()); toast(`Restaurado: ${r.checkIns} check-ins, ${r.episodes} episódios, ${r.notes} notas.`); } catch (err) { toast((err as Error).message); } }} /></label>
+          <input type="file" accept="application/json" hidden onChange={async (e) => {
+            const f = e.target.files?.[0]; e.target.value = ''; // o mesmo arquivo pode ser escolhido de novo
+            if (!f) return;
+            const text = await f.text();
+            // Arquivo inválido avisa na hora; válido, com registros no aparelho, pede confirmação antes de substituir.
+            let total: number;
+            try { const r = await previewBackup(text); total = r.checkIns + r.episodes + r.notes; } catch (err) { toast((err as Error).message); return; }
+            if (records) setRestoreFile({ name: f.name, text, total }); else await doRestore(text);
+          }} /></label>
+        {restoreFile && (
+          <div className="card warm" role="alert" style={{ margin: '4px 0 10px' }}>
+            <b>Substituir os dados deste aparelho?</b>
+            <p className="sub" style={{ margin: '4px 0 10px' }}>{records === 1 ? 'O registro atual' : `Os ${records} registros atuais`} (check-ins, episódios e notas) {records === 1 ? 'será trocado' : 'serão trocados'} pelo conteúdo do arquivo “{restoreFile.name}” ({restoreFile.total} {restoreFile.total === 1 ? 'registro' : 'registros'}). Registros feitos depois desse backup se perdem, a menos que estejam salvos na sua conta.</p>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn danger sm" onClick={async () => { const t = restoreFile.text; setRestoreFile(null); await doRestore(t); }}>Substituir</button>
+              <button className="btn sm" onClick={() => setRestoreFile(null)}>Cancelar</button>
+            </div>
+          </div>
+        )}
         <div className="sec"><h2>Para explorar</h2></div>
-        <button className="btn" disabled={syncOn} onClick={async () => { await loadSampleData(); toast('Dados de exemplo carregados (fictícios).'); router.push('/hoje'); }}>Carregar dados de exemplo</button>
+        {sampleArmed && records ? (
+          <div className="card warm" role="alert">
+            <b>Apagar {records === 1 ? 'seu registro' : `seus ${records} registros`}?</b>
+            <p className="sub" style={{ margin: '4px 0 10px' }}>Os dados de exemplo substituem tudo o que está neste aparelho. Faça um backup antes se quiser guardar.</p>
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn danger sm" onClick={() => { setSampleArmed(false); void doSample(); }}>Apagar e carregar</button>
+              <button className="btn sm" onClick={() => setSampleArmed(false)}>Cancelar</button>
+            </div>
+          </div>
+        ) : <button className="btn" disabled={syncOn} onClick={() => { if (records) setSampleArmed(true); else void doSample(); }}>Carregar dados de exemplo</button>}
         <p className="note" style={{ marginTop: 8 }}>{syncOn ? 'Indisponível com a conta ligada, para os dados fictícios não se misturarem aos seus.' : 'Substitui os dados atuais por 60 dias fictícios, só para ver as telas de análise.'}</p>
         <div className="sec"><h2>Apagar tudo</h2></div>
         {syncOn && <p className="note" style={{ margin: '0 0 8px' }}>Apaga só neste aparelho e sai da conta aqui. O que está salvo na conta continua lá. Para apagar a conta, use Ajustes → Conta.</p>}

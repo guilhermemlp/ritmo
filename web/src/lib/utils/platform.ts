@@ -129,7 +129,8 @@ export function scheduleReminders(settings: Pick<Settings, 'reminders' | 'privac
     timers.set(slot, setTimeout(() => {
       if (cancelled) return;
       void Promise.resolve(opts.isPaused?.() ?? false).then((paused) => {
-        if (!paused) show('Ritmo', reminderText(slot, settings.privacy.discreet));
+        // Modo discreto: o título do aviso também é neutro (o mesmo nome que o app mostra).
+        if (!paused) show(settings.privacy.discreet ? COPY.app.discreetName : COPY.app.name, reminderText(slot, settings.privacy.discreet));
       }).finally(() => { if (!cancelled) arm(slot, time); });
     }, delay));
   };

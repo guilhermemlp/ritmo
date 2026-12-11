@@ -46,23 +46,30 @@ function Editor({ note, tagsAll, onBack, onSaved, wide, day, fromDay }: { note: 
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (!note) area.current?.focus(); }, [note]);
 
+  // Última versão ainda não gravada: ao sair da nota antes da pausa de 450 ms, grava na hora
+  // em vez de perder o que acabou de ser digitado.
+  const pending = useRef<((leaving?: boolean) => Promise<void>) | null>(null);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     setStatus('Salvando…');
     clearTimeout(t.current);
-    t.current = setTimeout(async () => {
+    const write = async (leaving = false): Promise<void> => {
+      pending.current = null;
       if (!idRef.current && !title.trim() && !text.trim()) { setStatus('Novo'); return; }
-      const saved = await upsertNote({ id: idRef.current, title, text, mood, tags, pinned, date: day ?? todayLocal() });
       const isNew = !idRef.current;
+      const saved = await upsertNote({ id: idRef.current, title, text, mood, tags, pinned, date: day ?? todayLocal() });
       idRef.current = saved.id; setStatus('Salvo');
-      if (isNew) onSaved(saved);
-    }, 450);
+      if (isNew && !leaving) onSaved(saved); // saindo da nota: grava sem trazer a pessoa de volta
+    };
+    pending.current = write;
+    t.current = setTimeout(() => void write(), 450);
     return () => clearTimeout(t.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, text, mood, tags, pinned]);
+  useEffect(() => () => { void pending.current?.(true); }, []);
 
   const del = async (): Promise<void> => {
-    clearTimeout(t.current);
+    clearTimeout(t.current); pending.current = null;
     const id = idRef.current; const snapshot = id ? await db().notes.get(id) : undefined;
     if (id) await removeNote(id);
     onBack();
@@ -98,10 +105,18 @@ function Inner(): ReactNode {
   const notes = useNotes();
   const factors = useFactors();
   const [q, setQ] = useState('');
+  // Uma nota nova, ao ganhar id, segue no mesmo editor (mesma chave); a próxima nota nova recebe outra chave.
+  const draft = useRef(0);
+  const created = useRef<{ id: string; key: string } | null>(null);
+  const prevWant = useRef(true);
   const [tag, setTag] = useState<string | null>(null);
   if (!notes || !factors) return <div aria-busy="true" />;
 
   const wantNew = params.get('nova') === '1';
+  // Novo pedido de nota nova (vindo de uma nota aberta ou da lista): outra chave, editor em branco.
+  // Enquanto a nota recém-criada ainda não tem o id na URL, a chave continua a mesma.
+  if (wantNew && !prevWant.current) draft.current += 1;
+  prevWant.current = wantNew;
   const selId = params.get('id');
   // Vindo do Histórico: `data` é o dia da nota nova; `de` é o dia para onde a seta volta.
   const okDay = (v: string | null): string | undefined => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= todayLocal() ? v : undefined);
@@ -141,8 +156,8 @@ function Inner(): ReactNode {
     </>
   );
   const editor = (
-    <Editor key={wantNew ? 'new' : effective?.id ?? 'none'} note={wantNew ? null : effective} tagsAll={tagsAll} wide={wide} day={wantNew ? day : undefined} fromDay={!!fromDay}
-      onBack={() => (fromDay ? router.push(`/historico/${fromDay}`) : router.replace('/caderno'))} onSaved={(n) => router.replace(`/caderno?id=${n.id}${keep}`)} />
+    <Editor key={wantNew ? `new${draft.current}` : effective && effective.id === created.current?.id ? created.current.key : effective?.id ?? 'none'} note={wantNew ? null : effective} tagsAll={tagsAll} wide={wide} day={wantNew ? day : undefined} fromDay={!!fromDay}
+      onBack={() => (fromDay ? router.push(`/historico/${fromDay}`) : router.replace('/caderno'))} onSaved={(n) => { created.current = { id: n.id, key: `new${draft.current}` }; router.replace(`/caderno?id=${n.id}${keep}`); }} />
   );
 
   if (!wide) return editing ? <div style={{ display: 'flex', flexDirection: 'column', minHeight: 'calc(100dvh - 40px)' }}>{editor}</div> : <>{head}{listPane}</>;

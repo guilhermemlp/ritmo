@@ -199,7 +199,8 @@ export async function upsertNote(input: Partial<Note> & { text: string }): Promi
     id: prev?.id ?? input.id ?? id(), date: prev?.date ?? input.date ?? todayLocal(),
     createdAt: prev?.createdAt ?? t, updatedAt: t,
     title: input.title ?? prev?.title ?? '', text: input.text,
-    mood: input.mood ?? prev?.mood, tags: input.tags ?? prev?.tags ?? [], pinned: input.pinned ?? prev?.pinned ?? false,
+    // `mood` presente e vazio limpa o valor (desmarcar no Caderno); ausente mantém o anterior.
+    mood: 'mood' in input ? input.mood : prev?.mood, tags: input.tags ?? prev?.tags ?? [], pinned: input.pinned ?? prev?.pinned ?? false,
   };
   await db().notes.put(note);
   return note;
@@ -293,7 +294,13 @@ export async function createBackup(): Promise<Blob> {
 }
 
 /** Valida o arquivo inteiro ANTES de tocar no banco; depois substitui tudo numa transação. */
-export async function restoreBackup(text: string): Promise<RestoreReport> {
+/** Valida um backup sem gravar nada e diz quanto ele tem (para confirmar antes de substituir). */
+export async function previewBackup(text: string): Promise<RestoreReport> {
+  const b = await parseBackup(text);
+  return { checkIns: b.checkIns.length, episodes: b.episodes.length, notes: b.notes.length, factors: b.factors.length, pauses: b.pauses.length };
+}
+
+async function parseBackup(text: string) {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { throw new RitmoError('BACKUP_INVALID', 'Este arquivo não é um backup do Ritmo.'); }
   const { backupHeadZ, backupZ } = await import('./backup-schema');
@@ -302,7 +309,11 @@ export async function restoreBackup(text: string): Promise<RestoreReport> {
   if (head.data.formatVersion > BACKUP_FORMAT_VERSION) throw new RitmoError('BACKUP_VERSION', 'Este backup é de uma versão mais nova do Ritmo.');
   const parsed = backupZ.safeParse(raw);
   if (!parsed.success) throw new RitmoError('BACKUP_INVALID', 'O backup está incompleto ou danificado. Nada foi alterado.');
-  const b = parsed.data;
+  return parsed.data;
+}
+
+export async function restoreBackup(text: string): Promise<RestoreReport> {
+  const b = await parseBackup(text);
   const d = db();
   // Com a conta ligada, restaurar não apaga nada nela: o que foi restaurado sobe, e o resto
   // da conta volta para o aparelho na próxima rodada (cursor zerado).

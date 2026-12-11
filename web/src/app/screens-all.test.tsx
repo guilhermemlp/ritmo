@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
 import { addEpisode, db, getCheckIn, getSettings, removeCheckIn, listEpisodes, listNotes, listPauses, saveBlock, updateSettings, upsertNote } from '@/lib/db';
@@ -192,6 +192,19 @@ describe('/caderno', () => {
     renderInShell(<CadernoPage />);
     await userEvent.type(await screen.findByLabelText('Texto da nota'), 'Dormi melhor hoje');
     await waitFor(async () => expect((await listNotes())[0]?.text).toBe('Dormi melhor hoje'), { timeout: 3000 });
+  });
+
+  it('sair logo depois de digitar não perde o texto (grava na hora)', async () => {
+    at('/caderno', 'nova=1');
+    renderInShell(<CadernoPage />);
+    const area = await screen.findByLabelText('Texto da nota');
+    await userEvent.type(area, 'Escrito');
+    await waitFor(async () => expect((await listNotes())[0]?.text).toBe('Escrito'), { timeout: 3000 });
+    await userEvent.type(area, ' e saí'); // sem esperar a pausa do salvamento automático
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar ao caderno' }));
+    cleanup(); // a página sai da tela, como ao navegar
+    await waitFor(async () => expect((await listNotes())[0]?.text).toBe('Escrito e saí'));
+    expect(await listNotes()).toHaveLength(1);
   });
 
   it('a busca filtra as notas ignorando acento e caixa', async () => {
@@ -462,6 +475,10 @@ describe('Histórico → abrir, editar e excluir o que foi registrado no dia', (
     await saveBlock(DIA, 'evening', 'mood', { value: 3 });
     abrirDia();
     expect(await screen.findByRole('link', { name: 'Editar check-in da noite' })).toHaveAttribute('href', `/check-in?data=${DIA}&slot=evening`);
+    // Os períodos sem check-in podem ser registrados depois, no mesmo dia.
+    expect(screen.getByRole('link', { name: 'Registrar check-in do meio do dia' })).toHaveAttribute('href', `/check-in?data=${DIA}&slot=midday`);
+    expect(screen.getByRole('link', { name: 'Registrar check-in da manhã' })).toHaveAttribute('href', `/check-in?data=${DIA}&slot=morning`);
+    expect(screen.queryByRole('link', { name: 'Registrar check-in da noite' })).toBeNull();
   });
 
   it('episódio: abre preenchido, salva a alteração e exclui com desfazer', async () => {
@@ -519,15 +536,26 @@ describe('/ajustes/dados — backup, restauração e exportação', () => {
     await waitFor(() => expect(baixados).toHaveLength(1));
     const texto = await baixados[0]!.text();
 
-    const { wipeAll } = await import('@/lib/db');
-    await wipeAll();
-    expect(await db().checkIns.count()).toBe(0);
+    // Um registro feito depois do backup: restaurar substitui, então pede confirmação antes.
+    await upsertNote({ text: 'depois do backup' });
 
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await userEvent.upload(input, new File([texto], 'backup.json', { type: 'application/json' }));
+    expect(await screen.findByText('Substituir os dados deste aparelho?')).toBeInTheDocument();
+    expect(await db().notes.count()).toBe(antes.nt + 1); // nada mudou ainda
+    await userEvent.click(screen.getByRole('button', { name: 'Substituir' }));
     await waitFor(async () => expect(await db().checkIns.count()).toBe(antes.ci));
     expect(await db().episodes.count()).toBe(antes.ep);
     expect(await db().notes.count()).toBe(antes.nt);
+  });
+
+  it('dados de exemplo com registros no aparelho pedem confirmação', async () => {
+    await upsertNote({ text: 'minha nota real' });
+    abrir();
+    await userEvent.click(await screen.findByRole('button', { name: 'Carregar dados de exemplo' }));
+    expect(await screen.findByText('Apagar seu registro?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect((await db().notes.toArray()).map((n) => n.text)).toEqual(['minha nota real']);
   });
 
   it('um arquivo que não é backup não altera nada', async () => {

@@ -52,7 +52,7 @@ export default function HojePage(): ReactNode {
   let main: ReactNode;
   if (paused) main = (<><div className="card tint"><div className="row"><span className="li" style={{ width: 'auto', padding: 0, minHeight: 0 }}><span className="bub"><Icon n="pause" s={20} /></span></span><div><b>{COPY.home.paused}</b><div className="sub">Esses dias não entram nas médias.</div></div></div></div><button className="btn primary" style={{ marginTop: 12 }} onClick={() => void resume()}>Voltar ao {COPY.app.name}</button></>);
   else if (cur?.status === 'draft') main = (<><div className="card"><div className="eyebrow">Rascunho</div><h2 className="title" style={{ margin: '6px 0' }}>Você parou no meio.</h2><p className="sub">Quer continuar de onde parou?</p></div><Link className="btn primary" style={{ marginTop: 12 }} href={`/check-in?slot=${next}`}>{COPY.home.continue}</Link></>);
-  else if (cur?.status === 'complete') main = (<div className="card tint"><div className="row"><span className="li" style={{ width: 'auto', padding: 0, minHeight: 0 }}><span className="bub"><Icon n="check" s={20} /></span></span><div><b>Registro concluído.</b><div className="sub">Você pode ajustar se quiser.</div></div></div></div>);
+  else if (cur?.status === 'complete') main = (<div className="card tint"><div className="row"><span className="li" style={{ width: 'auto', padding: 0, minHeight: 0 }}><span className="bub"><Icon n="check" s={20} /></span></span><div className="grow"><b>{NAME[next]} concluído.</b><div className="sub">Você pode ajustar se quiser.</div></div><Link className="link" href={`/check-in?slot=${next}`} aria-label={`Ajustar ${NAME[next].toLowerCase()}`}>Ajustar</Link></div></div>);
   else main = (<><div className="card"><div className="row between"><span className="eyebrow">Próximo</span><span className={`badge ${next === 'evening' ? 'n' : next === 'midday' ? 'y' : ''}`}>{next === 'midday' ? 'opcional' : 'cerca de 1 min'}</span></div><h2 className="title" style={{ margin: '8px 0 2px' }}>{NAME[next]}</h2><p className="sub">{next === 'morning' ? 'Sono, humor e energia.' : next === 'midday' ? 'Só humor, energia e agitação. Opcional.' : 'Fechando o dia com calma.'}</p></div><Link className="btn primary" style={{ marginTop: 12 }} href={`/check-in?slot=${next}`}>{COPY.home.start}</Link></>);
 
   return (
@@ -69,11 +69,11 @@ export default function HojePage(): ReactNode {
       <div className="cols2 w">
         <div>
           <div className="card" style={{ padding: '14px 10px 16px' }}>
-            <Dial size={248} bed={bed} wake={wake} marks={marks} now={hf} label={`Dia em 24 horas. Sono de ${fmtDur(dur)}. ${doneN} de 3 registros feitos.`}>
+            <Dial size={248} bed={bed} wake={wake} marks={marks} now={hf} label={`Dia em 24 horas. ${withSleep ? `Sono de ${fmtDur(dur)}` : 'Sono ainda sem registro'}. ${doneN} de 3 registros feitos.`}>
               <div className="eyebrow">Hoje</div><div className="num">{doneN}<span style={{ fontSize: '1.1rem', color: 'var(--mute)' }}>/3</span></div><div className="muted">registros</div>
             </Dial>
             <div className="legend" style={{ justifyContent: 'center', marginTop: 4 }}>
-              <span><i style={{ borderColor: 'var(--night)' }} />Sono {fmtDur(dur)}</span><span><i style={{ borderColor: 'var(--accent)' }} />Check-ins</span><span><i style={{ borderColor: 'var(--sand)' }} />Agora</span>
+              <span><i style={{ borderColor: 'var(--night)' }} />{withSleep ? `Sono ${fmtDur(dur)}` : 'Sono sem registro'}</span><span><i style={{ borderColor: 'var(--accent)' }} />Check-ins</span><span><i style={{ borderColor: 'var(--sand)' }} />Agora</span>
             </div>
           </div>
           <div style={{ marginTop: 12 }}>{main}</div>

@@ -234,11 +234,10 @@ function CheckInInner(): ReactNode {
     toast(COPY.checkIn.deleted, { label: COPY.checkIn.undo, run: () => { void db().checkIns.put(snapshot); } });
   };
   const dayLabel = parseLocal(date).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
-  const NM = { morning: 'manhã', midday: 'meio do dia', evening: 'noite' }[slot];
 
   return (
     <>
-      <div className="hdr"><div className="row"><button className="ib" aria-label="Voltar" onClick={() => router.push(back)} style={{ marginLeft: -10 }}><Icon n="left" s={24} /></button><div className="eyebrow">Check-in da {NM}{past ? ` · ${dayLabel}` : ''}</div></div>
+      <div className="hdr"><div className="row"><button className="ib" aria-label="Voltar" onClick={() => router.push(back)} style={{ marginLeft: -10 }}><Icon n="left" s={24} /></button><div className="eyebrow">{{ morning: COPY.home.checkInMorning, midday: COPY.home.checkInMidday, evening: COPY.home.checkInEvening }[slot]}{past ? ` · ${dayLabel}` : ''}</div></div>
         {checkIn && <button className="ib" aria-label={COPY.checkIn.remove} onClick={() => void remove()} style={{ marginRight: -10 }}><Icon n="trash" s={21} /></button>}</div>
       <h1 className="title-lg">{COPY.checkIn.title}</h1>
       <p className="sub" style={{ margin: '6px 0 16px' }}>{COPY.checkIn.subtitle}</p>

@@ -51,6 +51,7 @@ export function AccountPanel(): ReactNode {
     if ((await getSettings()).onboardingDone) return;
     if (hadCloudData) {
       // A conta já tem registros (e o consentimento dado no outro aparelho): direto para o app.
+      // O AppShell leva de /onboarding para /hoje quando vir isso; aqui a página é /ajustes/conta.
       await updateSettings({ onboardingDone: true });
       router.replace('/hoje');
     } else {
@@ -187,7 +188,7 @@ export function AccountPanel(): ReactNode {
               <div style={label}>
                 <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <label htmlFor="conta-senha">Senha</label>
-                  {mode === 'in' && <button type="button" className="link" style={{ minHeight: 0, margin: 0, padding: 0 }} onClick={() => go('forgot')}>Esqueci minha senha</button>}
+                  {mode === 'in' && <button type="button" className="link" style={{ minHeight: 24, margin: 0, padding: 0 }} onClick={() => go('forgot')}>Esqueci minha senha</button>}
                 </span>
                 <input id="conta-senha" style={input} type={show ? 'text' : 'password'} name="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
                 {mode === 'up' && <small className="sub" style={{ fontWeight: 400 }}>Mínimo de {MIN_PASSWORD} caracteres.</small>}
@@ -213,8 +214,8 @@ export function AccountPanel(): ReactNode {
       {!sent && (
         <p className="sub" style={{ marginTop: 14, textAlign: 'center' }}>
           {mode === 'in'
-            ? <>Ainda não tem conta? <button type="button" className="link" style={{ minHeight: 0, margin: 0, padding: 0 }} onClick={() => go('up')}>Criar conta</button></>
-            : <>{mode === 'up' ? 'Já tem conta? ' : 'Lembrou a senha? '}<button type="button" className="link" style={{ minHeight: 0, margin: 0, padding: 0 }} onClick={() => go('in')}>Entrar</button></>}
+            ? <>Ainda não tem conta? <button type="button" className="link" style={{ minHeight: 24, margin: 0, padding: 0 }} onClick={() => go('up')}>Criar conta</button></>
+            : <>{mode === 'up' ? 'Já tem conta? ' : 'Lembrou a senha? '}<button type="button" className="link" style={{ minHeight: 24, margin: 0, padding: 0 }} onClick={() => go('in')}>Entrar</button></>}
         </p>
       )}
       <p className="note" style={{ marginTop: 12 }}>Os registros ficam protegidos pela sua conta: só ela tem acesso. O que já está neste aparelho entra na conta quando você conectar.</p>

@@ -5,13 +5,14 @@ import { useParams, useRouter } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ReactNode } from 'react';
 import { COPY, emotionLabels } from '@/lib/copy/pt-BR';
-import { parseLocal } from '@/lib/dates';
+import { parseLocal, todayLocal } from '@/lib/dates';
 import { db } from '@/lib/db';
 import { Icon, pad } from '@/components/ui';
 import { useUi } from '@/components/AppShell';
 import type { Slot } from '@/types';
 
 const SLOT: Record<Slot, string> = { morning: 'Manhã', midday: 'Meio do dia', evening: 'Noite' };
+const CHECKIN: Record<Slot, string> = { morning: COPY.home.checkInMorning, midday: COPY.home.checkInMidday, evening: COPY.home.checkInEvening };
 const REL = COPY.scale.labels;
 const w = (v: number | undefined): string => (v === undefined ? '—' : (REL[v - 1] ?? '—'));
 const yn = (v: boolean | undefined): string => (v === undefined ? '—' : v ? 'sim' : 'não');
@@ -31,6 +32,8 @@ export default function DiaPage(): ReactNode {
   const cis = order.map((s) => data.cis.find((c) => c.slot === s)).filter((c) => c !== undefined);
   const sleep = cis.map((c) => c.answers.sleep).find((s) => s?.bedtime);
   const ev = cis.find((c) => c.slot === 'evening')?.answers;
+  // Períodos sem check-in num dia válido até hoje: dá para registrar depois (o check-in aceita `?data=`).
+  const missing = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= todayLocal() ? order.filter((s) => !cis.some((c) => c.slot === s)) : [];
 
   return (
     <>
@@ -44,12 +47,20 @@ export default function DiaPage(): ReactNode {
           <div className="eyebrow" style={{ marginBottom: 4 }}>Humor, energia e agitação</div>
           {cis.map((c) => (
             <div key={c.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
-              <div className="row between"><b>{SLOT[c.slot]}</b><Link className="link" href={`/check-in?data=${date}&slot=${c.slot}`} aria-label={`Editar check-in da ${SLOT[c.slot].toLowerCase()}`}>Editar</Link></div>
+              <div className="row between"><b>{SLOT[c.slot]}</b><Link className="link" href={`/check-in?data=${date}&slot=${c.slot}`} aria-label={`Editar ${CHECKIN[c.slot].toLowerCase()}`}>Editar</Link></div>
               <div className="muted">Humor {w(c.answers.mood?.value)} · Energia {w(c.answers.energy?.energy)} · Agitação {w(c.answers.energy?.agitation)}</div>
               {emotionLabels(c.answers.mood?.emotions).length > 0 && <div className="sub" style={{ marginTop: 2 }}>Emoções: {emotionLabels(c.answers.mood?.emotions).join(', ')}</div>}
               {c.answers.mood?.extra && <div className="sub" style={{ marginTop: 2 }}>Também presente: {c.answers.mood.extra}</div>}
             </div>
           ))}
+        </div>
+      )}
+      {missing.length > 0 && (
+        <div className="card flat" style={{ marginTop: 12 }}>
+          <div className="eyebrow">Sem check-in</div>
+          <div className="row" style={{ gap: 20, flexWrap: 'wrap', marginTop: 4 }}>
+            {missing.map((s) => <Link key={s} className="link" href={`/check-in?data=${date}&slot=${s}`} aria-label={`Registrar ${CHECKIN[s].toLowerCase()}`}>{SLOT[s]}</Link>)}
+          </div>
         </div>
       )}
       {ev && (
