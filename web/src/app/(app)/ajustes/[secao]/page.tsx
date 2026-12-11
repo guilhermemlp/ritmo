@@ -7,7 +7,7 @@ import { useUi } from '@/components/AppShell';
 import { Icon, Seg, download } from '@/components/ui';
 import { COPY, tagLabel } from '@/lib/copy/pt-BR';
 import { addDays, todayLocal } from '@/lib/dates';
-import { addFactor, createBackup, db, exportCsv, persistStorage, restoreBackup, toggleFactor, updateSettings, wipeAll } from '@/lib/db';
+import { addFactor, createBackup, exportCsv, persistStorage, restoreBackup, toggleFactor, updateSettings, wipeAll } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
 import { canPromptInstall, isInstalled, promptInstall, requestNotificationPermission } from '@/lib/utils/platform';
 import { loadSampleData } from '@/lib/sample';
@@ -132,7 +132,6 @@ export default function SecaoPage(): ReactNode {
         {syncOn && <p className="note" style={{ margin: '0 0 8px' }}>Apaga só neste aparelho e sai da conta aqui. O que está salvo na conta continua lá. Para apagar a conta, use Ajustes → Conta.</p>}
         <div className="row"><Field label="Digite APAGAR para confirmar" placeholder="Digite APAGAR" value={confirm} onChange={setConfirm} />
           <button className="btn danger sm" disabled={confirm !== 'APAGAR'} onClick={async () => { if (cloudConfigured()) await signOut().catch(() => undefined); await wipeAll(); setConfirm(''); toast('Tudo foi apagado.'); router.replace('/onboarding'); }}><Icon n="trash" s={18} /> Apagar</button></div>
-        <span hidden>{String(db)}</span>
       </>
     );
   } else if (secao === 'aparencia') {
