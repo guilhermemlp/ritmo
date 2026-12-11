@@ -278,7 +278,9 @@ textarea{width:100%;min-height:76px;border-radius:18px;border:1px solid var(--li
 .cal button{aspect-ratio:1;border-radius:12px;position:relative;font-size:.78rem;font-weight:600;display:grid;place-items:center;transition:transform .2s var(--spring)}
 .cal button:active{transform:scale(.88)}
 .cal button.today{outline:2px solid var(--ink);outline-offset:1px}
-.cal button i{position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--sand)}
+.cal button .mk{position:absolute;bottom:4px;display:flex;gap:3px}
+.cal button i{width:5px;height:5px;border-radius:50%;background:var(--sand)}
+.cal button i.nt{background:transparent;border:1.5px solid currentColor}
 .cal .empty{visibility:hidden}
 .dayrow{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line);width:100%}
 .mini{display:flex;gap:4px;align-items:flex-end;height:26px}.mini i{width:6px;border-radius:3px;background:var(--accent)}

@@ -10,12 +10,13 @@ import { useReminders, useSettings } from '@/lib/hooks';
 import { useAutoSync } from '@/lib/sync/useSync';
 import { Icon } from '@/components/ui';
 import { EpisodeSheet } from '@/components/EpisodeSheet';
+import type { Episode } from '@/types';
 
 interface UiApi {
   toast: (msg: string, action?: { label: string; run: () => void }) => void;
   openSheet: (node: ReactNode) => void;
   closeSheet: () => void;
-  openEpisode: (opts?: { onClose?: () => void }) => void;
+  openEpisode: (opts?: { onClose?: () => void; episode?: Episode }) => void;
   openPalette: () => void;
   brand: string;
 }
@@ -87,9 +88,9 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
     setToastMsg({ msg, action });
     setTimeout(() => setToastMsg(null), 5200);
   }, []);
-  const openEpisode = useCallback((opts?: { onClose?: () => void }) => {
+  const openEpisode = useCallback((opts?: { onClose?: () => void; episode?: Episode }) => {
     sheetClose.current = opts?.onClose ?? null;
-    openSheet(<EpisodeSheet onClose={closeSheet} />);
+    openSheet(<EpisodeSheet key={opts?.episode?.id ?? 'novo'} episode={opts?.episode} onClose={closeSheet} />);
   }, [openSheet, closeSheet]);
   const openPalette = useCallback(() => setPalette(true), []);
   const brand = settings.privacy.discreet ? COPY.app.discreetName : COPY.app.name;

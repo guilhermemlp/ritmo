@@ -172,6 +172,8 @@ export async function completeCheckIn(checkInId: string, durationSec: number): P
   return next;
 }
 
+export const removeCheckIn = (checkInId: string): Promise<void> => db().checkIns.delete(checkInId);
+
 /* -------------------------------- episódios -------------------------------- */
 export async function addEpisode(input: Omit<Episode, 'id' | 'date'>): Promise<Episode> {
   const ep: Episode = { ...input, id: id(), date: todayLocal(new Date(input.occurredAt)) };

@@ -25,6 +25,7 @@ export const COPY = {
     progress: (n: number, m: number): string => `${n} de ${m} blocos com registro`,
     draftSaved: 'Rascunho salvo. Você retoma de onde parou.',
     saved: 'Registro salvo',
+    deleted: 'Check-in excluído.', undo: 'Desfazer', remove: 'Excluir este check-in',
   },
   /** Emoções do bloco Humor, na ordem da tela. O id é o que fica salvo; o rótulo pode mudar. */
   emotions: {

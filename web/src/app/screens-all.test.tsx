@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
-import { db, getSettings, listNotes, listPauses, saveBlock, updateSettings } from '@/lib/db';
+import { addEpisode, db, getSettings, listEpisodes, listNotes, listPauses, saveBlock, updateSettings, upsertNote } from '@/lib/db';
 import { loadSampleData } from '@/lib/sample';
 import { todayLocal } from '@/lib/dates';
 
@@ -260,6 +260,60 @@ describe('telas de análise com dados de exemplo', () => {
     renderInShell(<HistoricoDiaPage />);
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(FORBIDDEN);
+  });
+});
+
+describe('Histórico → abrir, editar e excluir o que foi registrado no dia', () => {
+  const DIA = '2026-03-02';
+  const abrirDia = (): void => { at(`/historico/${DIA}`); params.current = { date: DIA }; renderInShell(<HistoricoDiaPage />); };
+
+  it('dia só com nota não diz "Nenhum registro", e os links levam ao dia certo', async () => {
+    const n = await upsertNote({ text: 'escrito naquele dia', date: DIA });
+    abrirDia();
+    expect(await screen.findByRole('link', { name: /escrito naquele dia/ })).toHaveAttribute('href', `/caderno?id=${n.id}&de=${DIA}`);
+    expect(screen.queryByText('Nenhum registro neste dia.')).toBeNull();
+    expect(screen.getByRole('link', { name: /Escrever uma nota/ })).toHaveAttribute('href', `/caderno?nova=1&data=${DIA}&de=${DIA}`);
+  });
+
+  it('check-in do dia tem "Editar", que abre aquele dia e período', async () => {
+    await saveBlock(DIA, 'evening', 'mood', { value: 3 });
+    abrirDia();
+    expect(await screen.findByRole('link', { name: 'Editar check-in da noite' })).toHaveAttribute('href', `/check-in?data=${DIA}&slot=evening`);
+  });
+
+  it('episódio: abre preenchido, salva a alteração e exclui com desfazer', async () => {
+    await addEpisode({ occurredAt: new Date(2026, 2, 2, 21, 30).toISOString(), urgency: 2, before: ['Cansado'] });
+    abrirDia();
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar episódio das 21:30' }));
+    expect(await screen.findByRole('heading', { name: 'Editar episódio' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cansado' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: 'Forte' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Interrompi' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(async () => expect((await listEpisodes({ from: DIA, to: DIA }))[0]).toMatchObject({ urgency: 3, outcome: 'interrupted', before: ['Cansado'] }));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar episódio das 21:30' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Excluir episódio/ }));
+    await waitFor(async () => expect(await listEpisodes({ from: DIA, to: DIA })).toHaveLength(0));
+    await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(async () => expect(await listEpisodes({ from: DIA, to: DIA })).toHaveLength(1));
+  });
+
+  it('nota nova escrita a partir do dia fica com a data dele, e a seta volta ao dia', async () => {
+    at('/caderno', `nova=1&data=${DIA}&de=${DIA}`);
+    renderInShell(<CadernoPage />);
+    await userEvent.type(await screen.findByLabelText('Texto da nota'), 'lembrando daquele dia');
+    await waitFor(async () => expect((await listNotes())[0]?.date).toBe(DIA));
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar ao dia' }));
+    expect(nav.push).toHaveBeenCalledWith(`/historico/${DIA}`);
+  });
+
+  it('calendário marca o dia que tem nota', async () => {
+    await upsertNote({ text: 'nota de hoje' });
+    at('/historico');
+    renderInShell(<HistoricoPage />);
+    const grid = await screen.findByRole('group', { name: 'Calendário dos últimos dias' });
+    await waitFor(() => expect(within(grid).getAllByRole('button').at(-1)).toHaveAccessibleName(/com nota/));
   });
 });
 

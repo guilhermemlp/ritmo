@@ -7,9 +7,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useUi } from '@/components/AppShell';
 import { Dial, Icon, clamp, fmtDur, fmtH, pad, toHours } from '@/components/ui';
 import { COPY } from '@/lib/copy/pt-BR';
-import { todayLocal } from '@/lib/dates';
-import { completeCheckIn, getCheckIn, saveBlock } from '@/lib/db';
-import { useEpisodes, useFactors, useSettings } from '@/lib/hooks';
+import { parseLocal, todayLocal } from '@/lib/dates';
+import { completeCheckIn, db, getCheckIn, listEpisodes, removeCheckIn, saveBlock } from '@/lib/db';
+import { useFactors, useSettings } from '@/lib/hooks';
 import type { BlockKey, Rel5, Slot } from '@/types';
 
 const REL = COPY.scale.labels;
@@ -69,8 +69,13 @@ function CheckInInner(): ReactNode {
   const { toast, openEpisode } = useUi();
   const { settings, ready } = useSettings();
   const factors = useFactors();
-  const eps = useEpisodes(1);
+  // `?data=AAAA-MM-DD` edita um dia passado (vindo do Histórico). Sem data, inválida ou futura: hoje.
   const today = todayLocal();
+  const asked = params.get('data');
+  const date = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked <= today ? asked : today;
+  const past = date !== today;
+  const back = past ? `/historico/${date}` : '/hoje';
+  const eps = useLiveQuery(() => listEpisodes({ from: date, to: date }), [date]);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [open, setOpen] = useState<BlockKey | null>(null);
   const [sl, setSl] = useState<{ bed: number; wake: number } | null>(null);
@@ -83,7 +88,7 @@ function CheckInInner(): ReactNode {
     setSlot(v); setOpen(v === 'morning' ? 'sleep' : 'mood');
   }, [params]);
 
-  const checkIn = useLiveQuery(() => (slot ? getCheckIn(today, slot) : undefined), [slot, today]);
+  const checkIn = useLiveQuery(() => (slot ? getCheckIn(date, slot) : undefined), [slot, date]);
   if (!slot || !ready || !factors) return <div aria-busy="true" />;
 
   const all = blocks(settings.mode === 'complete', settings.usesMedication);
@@ -91,7 +96,7 @@ function CheckInInner(): ReactNode {
   const std = list.filter((b) => !b.opt), opt = list.filter((b) => b.opt);
   const ans = (checkIn?.answers ?? {}) as Record<string, Rec | undefined>;
   const blk = (b: BlockKey): Rec => ans[b] ?? {};
-  const set = (b: BlockKey, k: string, v: unknown): void => { void saveBlock(today, slot, b, { [k]: v } as never); };
+  const set = (b: BlockKey, k: string, v: unknown): void => { void saveBlock(date, slot, b, { [k]: v } as never); };
   const answered = (c: Cfg): boolean => Object.values(blk(c.id)).some(has);
   const done = list.filter(answered).length;
   const subs = [...factors.filter((f) => f.kind === 'substance' && f.active).map((f) => f.label), 'Nada'];
@@ -106,7 +111,7 @@ function CheckInInner(): ReactNode {
   const bedWake = (): { bed: number; wake: number } => sl ?? { bed: toHours(blk('sleep').bedtime as string | undefined, 23), wake: toHours(blk('sleep').wakeTime as string | undefined, 7) };
   const onDial = (v: { bed: number; wake: number }): void => {
     setSl(v); clearTimeout(deb.current);
-    deb.current = setTimeout(() => void saveBlock(today, slot, 'sleep', { bedtime: fmtH(v.bed), wakeTime: fmtH(v.wake) }), 350);
+    deb.current = setTimeout(() => void saveBlock(date, slot, 'sleep', { bedtime: fmtH(v.bed), wakeTime: fmtH(v.wake) }), 350);
   };
 
   const render = (c: Cfg, it: Item, idx: number): ReactNode => {
@@ -172,7 +177,9 @@ function CheckInInner(): ReactNode {
       );
     }
     const n = eps?.length ?? 0;
-    return <div className="sc2" key="imp"><button className="btn sm" onClick={() => openEpisode()}><Icon n="plus" s={16} /> Registrar episódio</button><p className="note" style={{ marginTop: 8 }}>{n ? `${n} ${n === 1 ? 'episódio registrado' : 'episódios registrados'} hoje.` : 'Nenhum episódio registrado hoje.'} Para escrever mais, use o Caderno.</p></div>;
+    // Num dia passado, o botão registraria o episódio agora: fica só o resumo daquele dia.
+    const quando = past ? 'neste dia' : 'hoje';
+    return <div className="sc2" key="imp">{!past && <button className="btn sm" onClick={() => openEpisode()}><Icon n="plus" s={16} /> Registrar episódio</button>}<p className="note" style={{ marginTop: past ? 0 : 8 }}>{n ? `${n} ${n === 1 ? 'episódio registrado' : 'episódios registrados'} ${quando}.` : `Nenhum episódio registrado ${quando}.`} Para escrever mais, use o Caderno.</p></div>;
   };
 
   const card = (c: Cfg): ReactNode => {
@@ -203,16 +210,27 @@ function CheckInInner(): ReactNode {
   };
 
   const save = async (): Promise<void> => {
-    const c = checkIn ?? (await saveBlock(today, slot, 'mood', {}));
-    await completeCheckIn(c.id, Math.round((Date.now() - start.current) / 1000));
+    const c = checkIn ?? (await saveBlock(date, slot, 'mood', {}));
+    // Editar um check-in já concluído não troca o tempo que ele levou para ser feito.
+    const took = c.status === 'complete' && c.durationSec !== undefined ? c.durationSec : Math.round((Date.now() - start.current) / 1000);
+    await completeCheckIn(c.id, took);
     toast(COPY.checkIn.saved);
-    router.push('/hoje');
+    router.push(back);
   };
+  const remove = async (): Promise<void> => {
+    if (!checkIn) return;
+    const snapshot = checkIn;
+    await removeCheckIn(snapshot.id);
+    router.push(back);
+    toast(COPY.checkIn.deleted, { label: COPY.checkIn.undo, run: () => { void db().checkIns.put(snapshot); } });
+  };
+  const dayLabel = parseLocal(date).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' });
   const NM = { morning: 'manhã', midday: 'meio do dia', evening: 'noite' }[slot];
 
   return (
     <>
-      <div className="hdr"><div className="row"><button className="ib" aria-label="Voltar" onClick={() => router.push('/hoje')} style={{ marginLeft: -10 }}><Icon n="left" s={24} /></button><div className="eyebrow">Check-in da {NM}</div></div></div>
+      <div className="hdr"><div className="row"><button className="ib" aria-label="Voltar" onClick={() => router.push(back)} style={{ marginLeft: -10 }}><Icon n="left" s={24} /></button><div className="eyebrow">Check-in da {NM}{past ? ` · ${dayLabel}` : ''}</div></div>
+        {checkIn && <button className="ib" aria-label={COPY.checkIn.remove} onClick={() => void remove()} style={{ marginRight: -10 }}><Icon n="trash" s={21} /></button>}</div>
       <h1 className="title-lg">{COPY.checkIn.title}</h1>
       <p className="sub" style={{ margin: '6px 0 16px' }}>{COPY.checkIn.subtitle}</p>
       <div className="bks">{std.map(card)}</div>

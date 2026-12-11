@@ -5,7 +5,7 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useUi } from '@/components/AppShell';
 import { Face, Icon, ViewSwitch } from '@/components/ui';
 import { COPY } from '@/lib/copy/pt-BR';
-import { todayLocal } from '@/lib/dates';
+import { parseLocal, todayLocal } from '@/lib/dates';
 import { db, removeNote, upsertNote } from '@/lib/db';
 import { useFactors, useNotes } from '@/lib/hooks';
 import type { Note, Rel5 } from '@/types';
@@ -30,7 +30,8 @@ function Card({ n, active, onOpen }: { n: Note; active: boolean; onOpen: () => v
   );
 }
 
-function Editor({ note, tagsAll, onBack, onSaved, wide }: { note: Note | null; tagsAll: string[]; onBack: () => void; onSaved: (n: Note) => void; wide: boolean }): ReactNode {
+/** `day`: nota nova escrita para um dia do Histórico; `fromDay`: a seta volta para esse dia. */
+function Editor({ note, tagsAll, onBack, onSaved, wide, day, fromDay }: { note: Note | null; tagsAll: string[]; onBack: () => void; onSaved: (n: Note) => void; wide: boolean; day?: string; fromDay?: boolean }): ReactNode {
   const { toast } = useUi();
   const router = useRouter();
   const [title, setTitle] = useState(note?.title ?? '');
@@ -51,7 +52,7 @@ function Editor({ note, tagsAll, onBack, onSaved, wide }: { note: Note | null; t
     clearTimeout(t.current);
     t.current = setTimeout(async () => {
       if (!idRef.current && !title.trim() && !text.trim()) { setStatus('Novo'); return; }
-      const saved = await upsertNote({ id: idRef.current, title, text, mood, tags, pinned, date: todayLocal() });
+      const saved = await upsertNote({ id: idRef.current, title, text, mood, tags, pinned, date: day ?? todayLocal() });
       const isNew = !idRef.current;
       idRef.current = saved.id; setStatus('Salvo');
       if (isNew) onSaved(saved);
@@ -71,12 +72,12 @@ function Editor({ note, tagsAll, onBack, onSaved, wide }: { note: Note | null; t
   return (
     <>
       <div className="qhead">
-        {!wide && <button className="ib" onClick={onBack} aria-label="Voltar ao caderno" style={{ marginLeft: -10 }}><Icon n="left" s={24} /></button>}
+        {(!wide || fromDay) && <button className="ib" onClick={onBack} aria-label={fromDay ? 'Voltar ao dia' : 'Voltar ao caderno'} style={{ marginLeft: -10 }}><Icon n="left" s={24} /></button>}
         <div className="saved grow" aria-live="polite" style={{ justifyContent: wide ? 'flex-start' : 'center' }}>{status === 'Salvo' && <Icon n="check" s={14} />}{status}</div>
         <button className="ib" onClick={() => setPinned(!pinned)} aria-label="Fixar nota" aria-pressed={pinned} style={{ color: pinned ? 'var(--accent)' : undefined }}><Icon n="pin" s={21} /></button>
         <button className="ib" onClick={() => void del()} aria-label="Excluir nota" style={{ marginRight: -10 }}><Icon n="trash" s={21} /></button>
       </div>
-      <div className="eyebrow">{new Date(note?.createdAt ?? Date.now()).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</div>
+      <div className="eyebrow">{(note ? parseLocal(note.date) : day ? parseLocal(day) : new Date()).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</div>
       <input className="ntitle" placeholder="Título (opcional)" aria-label="Título" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
       {!text && <div className="chips" style={{ margin: '8px 0 4px' }}>{PROMPTS.map((p) => <button key={p} className="chip sm" onClick={() => { setText(p + '\n\n'); area.current?.focus(); }}>{p}</button>)}</div>}
       <textarea ref={area} className="nbody" placeholder="Escreva do jeito que vier…" aria-label="Texto da nota" value={text} onChange={(e) => setText(e.target.value)} />
@@ -102,6 +103,11 @@ function Inner(): ReactNode {
 
   const wantNew = params.get('nova') === '1';
   const selId = params.get('id');
+  // Vindo do Histórico: `data` é o dia da nota nova; `de` é o dia para onde a seta volta.
+  const okDay = (v: string | null): string | undefined => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= todayLocal() ? v : undefined);
+  const day = okDay(params.get('data'));
+  const fromDay = okDay(params.get('de'));
+  const keep = fromDay ? `&de=${fromDay}` : '';
   const tagsAll = factors.filter((f) => f.kind === 'tag' && f.active).map((f) => f.label);
   const used = [...new Set(notes.flatMap((n) => n.tags))];
   const needle = fold(q.trim());
@@ -135,8 +141,8 @@ function Inner(): ReactNode {
     </>
   );
   const editor = (
-    <Editor key={wantNew ? 'new' : effective?.id ?? 'none'} note={wantNew ? null : effective} tagsAll={tagsAll} wide={wide}
-      onBack={() => router.replace('/caderno')} onSaved={(n) => router.replace(`/caderno?id=${n.id}`)} />
+    <Editor key={wantNew ? 'new' : effective?.id ?? 'none'} note={wantNew ? null : effective} tagsAll={tagsAll} wide={wide} day={wantNew ? day : undefined} fromDay={!!fromDay}
+      onBack={() => (fromDay ? router.push(`/historico/${fromDay}`) : router.replace('/caderno'))} onSaved={(n) => router.replace(`/caderno?id=${n.id}${keep}`)} />
   );
 
   if (!wide) return editing ? <div style={{ display: 'flex', flexDirection: 'column', minHeight: 'calc(100dvh - 40px)' }}>{editor}</div> : <>{head}{listPane}</>;

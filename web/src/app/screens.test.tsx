@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
-import { getCheckIn, getSettings, saveBlock, updateSettings } from '@/lib/db';
+import { completeCheckIn, getCheckIn, getSettings, saveBlock, updateSettings } from '@/lib/db';
 import { todayLocal } from '@/lib/dates';
 import { COPY } from '@/lib/copy/pt-BR';
 
@@ -124,6 +124,47 @@ describe('/check-in — emoções no bloco Humor', () => {
   it('registro novo não mostra o detalhe antigo de escolha única', async () => {
     await abrir();
     expect(screen.queryByRole('combobox', { name: /o que mais esteve presente/ })).toBeNull();
+  });
+});
+
+describe('/check-in — dia passado, vindo do Histórico', () => {
+  const DIA = '2026-03-02';
+  const abrir = async (search: string): Promise<void> => {
+    await updateSettings({ onboardingDone: true });
+    route.path = '/check-in';
+    route.search = search;
+    renderInShell(<CheckInPage />);
+    await screen.findAllByRole('radio');
+  };
+
+  it('edita o check-in daquele dia (não o de hoje), mantém o tempo original e volta ao dia', async () => {
+    const c = await saveBlock(DIA, 'evening', 'mood', { value: 2 });
+    await completeCheckIn(c.id, 50);
+    await abrir(`data=${DIA}&slot=evening`);
+    expect(screen.getByText(/Check-in da noite · 2 de março/)).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('radio', { name: 'Acima' })[0]!);
+    await waitFor(async () => expect((await getCheckIn(DIA, 'evening'))?.answers.mood?.value).toBe(4));
+    await userEvent.click(screen.getByRole('button', { name: COPY.checkIn.save }));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith(`/historico/${DIA}`));
+    expect((await getCheckIn(DIA, 'evening'))?.durationSec).toBe(50);
+    expect(await getCheckIn(todayLocal(), 'evening')).toBeUndefined();
+  });
+
+  it('excluir o check-in do dia, com desfazer', async () => {
+    await saveBlock(DIA, 'morning', 'mood', { value: 3 });
+    await abrir(`data=${DIA}&slot=morning`);
+    await userEvent.click(await screen.findByRole('button', { name: COPY.checkIn.remove }));
+    await waitFor(async () => expect(await getCheckIn(DIA, 'morning')).toBeUndefined());
+    expect(nav.push).toHaveBeenCalledWith(`/historico/${DIA}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(async () => expect((await getCheckIn(DIA, 'morning'))?.answers.mood?.value).toBe(3));
+  });
+
+  it('data futura ou inválida vale como hoje', async () => {
+    await abrir('data=2999-01-01&slot=midday');
+    await userEvent.click(screen.getAllByRole('radio', { name: 'Abaixo' })[0]!);
+    await waitFor(async () => expect((await getCheckIn(todayLocal(), 'midday'))?.answers.mood?.value).toBe(2));
+    expect(screen.queryByRole('button', { name: COPY.checkIn.remove })).toBeInTheDocument();
   });
 });
 

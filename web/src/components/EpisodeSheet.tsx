@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bars, Icon, Seg, pad } from '@/components/ui';
 import { useUi } from '@/components/AppShell';
 import { earlierToday } from '@/lib/dates';
-import { addEpisode, removeEpisode } from '@/lib/db';
+import { addEpisode, db, removeEpisode, updateEpisode } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
 import type { Episode, Scale5 } from '@/types';
 
@@ -29,18 +29,19 @@ function Head({ title, sub, onClose }: { title: string; sub?: string; onClose: (
   );
 }
 
-export function EpisodeSheet({ onClose }: { onClose: () => void }): ReactNode {
+/** Sem `episode`: registro novo. Com `episode` (vindo do Histórico): edita ou exclui esse registro. */
+export function EpisodeSheet({ onClose, episode }: { onClose: () => void; episode?: Episode }): ReactNode {
   const router = useRouter();
   const { toast } = useUi();
   const { settings } = useSettings();
   const factors = useFactors();
-  const [step, setStep] = useState<Step>('urg');
-  const [urg, setUrg] = useState<Scale5>(3);
+  const [step, setStep] = useState<Step>(episode ? 'detail' : 'urg');
+  const [urg, setUrg] = useState<Scale5>(episode?.urgency ?? 3);
   const [when, setWhen] = useState(0);
-  const [before, setBefore] = useState<string[]>([]);
-  const [sought, setSought] = useState<string | undefined>();
-  const [outcome, setOutcome] = useState<Episode['outcome']>();
-  const [after, setAfter] = useState<string | undefined>();
+  const [before, setBefore] = useState<string[]>(episode?.before ?? []);
+  const [sought, setSought] = useState<string | undefined>(episode?.sought);
+  const [outcome, setOutcome] = useState<Episode['outcome']>(episode?.outcome);
+  const [after, setAfter] = useState<string | undefined>(episode?.after);
   const [saved, setSaved] = useState<Episode | null>(null);
 
   const triggers = (factors ?? []).filter((f) => f.kind === 'trigger' && f.active).map((f) => f.label);
@@ -50,6 +51,17 @@ export function EpisodeSheet({ onClose }: { onClose: () => void }): ReactNode {
     if (when === 1) at.setHours(at.getHours() - 1);
     const ep = await addEpisode({ occurredAt: at.toISOString(), urgency: urg, before, sought, outcome, after });
     setSaved(ep); setStep('saved');
+  };
+  const saveEdit = async (): Promise<void> => {
+    if (!episode) return;
+    await updateEpisode(episode.id, { urgency: urg, before, sought, outcome, after });
+    onClose(); toast('Episódio atualizado.');
+  };
+  const removeEdit = async (): Promise<void> => {
+    if (!episode) return;
+    const snapshot = (await db().episodes.get(episode.id)) ?? episode;
+    await removeEpisode(episode.id);
+    onClose(); toast('Episódio excluído.', { label: 'Desfazer', run: () => { void db().episodes.put(snapshot); } });
   };
   const toggle = (arr: string[], v: string): string[] => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const back = <button className="btn ghost" onClick={() => setStep(saved ? 'saved' : 'menu')}>Voltar</button>;
@@ -63,10 +75,8 @@ export function EpisodeSheet({ onClose }: { onClose: () => void }): ReactNode {
   const [breath, setBreath] = useState('Inspire');
   useEffect(() => { if (step !== 'breath') return; setBreath('Inspire'); let i = 0; const t = setInterval(() => { i++; setBreath(i % 2 ? 'Solte' : 'Inspire'); }, 5000); return () => clearInterval(t); }, [step]);
 
-  if (step === 'urg') return (
+  const urgency = (
     <>
-      <Head title="Registrar agora" onClose={onClose} />
-      <p className="sub">Leva poucos segundos. Os detalhes são opcionais e você pode completar depois.</p>
       <div className="sect">Quão forte foi a urgência?</div>
       <div className="lv" role="radiogroup" aria-label="Intensidade da urgência">
         {([1, 2, 3, 4, 5] as const).map((v) => (
@@ -74,6 +84,14 @@ export function EpisodeSheet({ onClose }: { onClose: () => void }): ReactNode {
         ))}
       </div>
       <div className="pick" style={{ marginTop: 8 }}>{URG[urg - 1]}</div>
+    </>
+  );
+
+  if (step === 'urg') return (
+    <>
+      <Head title="Registrar agora" onClose={onClose} />
+      <p className="sub">Leva poucos segundos. Os detalhes são opcionais e você pode completar depois.</p>
+      {urgency}
       <div className="sect">Quando</div>
       <Seg label="Quando" value={when} onChange={setWhen} options={[[0, 'Agora'], [1, 'Há 1 hora'], [2, 'Mais cedo hoje']] as const} />
       <div style={{ height: 18 }} />
@@ -87,16 +105,23 @@ export function EpisodeSheet({ onClose }: { onClose: () => void }): ReactNode {
     const chips = (list: string[], sel: (v: string) => boolean, on: (v: string) => void): ReactNode => (
       <div className="chips">{list.map((o) => <button key={o} className={`chip sm ${sel(o) ? 'sel' : ''}`} aria-pressed={sel(o)} onClick={() => on(o)}>{o}</button>)}</div>
     );
+    const at = episode ? new Date(episode.occurredAt) : null;
     return (
       <>
-        <Head title="Detalhes" onClose={onClose} />
-        <p className="sub">Tudo opcional. Escolha só o que fizer sentido agora.</p>
-        <div className="sect">Como eu estava antes</div>{chips([...BEFORE, ...triggers], (v) => before.includes(v), (v) => setBefore(toggle(before, v)))}
-        <div className="sect">O que eu buscava</div>{chips(SOUGHT, (v) => sought === v, (v) => setSought(sought === v ? undefined : v))}
+        {at
+          ? <><Head title="Editar episódio" sub={`${at.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })} · ${pad(at.getHours())}:${pad(at.getMinutes())}`} onClose={onClose} />{urgency}</>
+          : <><Head title="Detalhes" onClose={onClose} /><p className="sub">Tudo opcional. Escolha só o que fizer sentido agora.</p></>}
+        <div className="sect">Como eu estava antes</div>{chips([...new Set([...BEFORE, ...triggers, ...before])], (v) => before.includes(v), (v) => setBefore(toggle(before, v)))}
+        <div className="sect">O que eu buscava</div>{chips([...new Set([...SOUGHT, ...(sought ? [sought] : [])])], (v) => sought === v, (v) => setSought(sought === v ? undefined : v))}
         <div className="sect">Como terminou</div>{chips(OUTCOMES.map((o) => o[0]), (v) => OUTCOMES.find((o) => o[0] === v)?.[1] === outcome, (v) => { const o = OUTCOMES.find((x) => x[0] === v)![1]; setOutcome(outcome === o ? undefined : o); })}
-        <div className="sect">Depois</div>{chips(AFTER, (v) => after === v, (v) => setAfter(after === v ? undefined : v))}
+        <div className="sect">Depois</div>{chips([...new Set([...AFTER, ...(after ? [after] : [])])], (v) => after === v, (v) => setAfter(after === v ? undefined : v))}
         <div style={{ height: 16 }} />
-        <button className="btn warm" onClick={() => void save()}>Salvar episódio</button>
+        {episode ? (
+          <>
+            <button className="btn warm" onClick={() => void saveEdit()}>Salvar alterações</button>
+            <button className="btn ghost" onClick={() => void removeEdit()}><Icon n="trash" s={18} /> Excluir episódio</button>
+          </>
+        ) : <button className="btn warm" onClick={() => void save()}>Salvar episódio</button>}
         <p className="note" style={{ textAlign: 'center', marginTop: 10 }}>Para escrever mais, use o Caderno.</p>
       </>
     );
