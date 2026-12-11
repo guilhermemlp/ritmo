@@ -7,10 +7,10 @@ const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
 // Telas guardadas já na instalação, para abrirem sem internet mesmo logo depois de um deploy.
 // As rotas com parâmetro (um dia do histórico, uma seção de Ajustes) caem em /hoje se não foram visitadas.
-const ROUTES = ['/hoje', '/check-in', '/tendencias', '/padroes', '/historico', '/caderno', '/resumo', '/ajustes', '/pausa', '/onboarding'];
+const ROUTES = ['/hoje', '/check-in', '/acompanhar', '/historico', '/caderno', '/resumo', '/ajustes', '/pausa', '/onboarding'];
 const FILES = ['/icon.svg', '/icons/icon-192.png', '/manifest.webmanifest'];
 // JS e CSS que o HTML de cada tela referencia (<script src>, <link href>). Para em aspas, espaço e barra
-// invertida (payload RSC escapado). Parênteses fazem parte do caminho: app/(app)/tendencias/page-….js.
+// invertida (payload RSC escapado). Parênteses fazem parte do caminho: app/(app)/acompanhar/page-….js.
 const ASSET = /\/_next\/static\/[^"'\s\\]+/g;
 
 async function precache() {

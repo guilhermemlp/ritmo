@@ -4,9 +4,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { baselineBand, completionRate, deviations, mean, medAdherence, sleepRegularity } from '@/lib/calculations';
 import { COPY } from '@/lib/copy/pt-BR';
 import { parseLocal } from '@/lib/dates';
-import { useDays, useSettings } from '@/lib/hooks';
-import { Icon, Seg, SleepChart, TrendChart, nf, toHours } from '@/components/ui';
-import type { DayRecord } from '@/types';
+import { addDays } from '@/lib/dates';
+import { useDaysRange, useSettings } from '@/lib/hooks';
+import { Icon, SleepChart, TrendChart, nf, toHours } from '@/components/ui';
+import type { DateRange, DayRecord } from '@/types';
 
 type Metric = 'energy' | 'mood' | 'agitation' | 'anxiety' | 'all';
 const META: Record<Exclude<Metric, 'all'>, { name: string; color: string }> = {
@@ -26,22 +27,24 @@ const useWide = (): boolean => {
   return w;
 };
 
-export default function TendenciasPage(): ReactNode {
-  const [range, setRange] = useState(30);
+/**
+ * Faixa habitual, sustentado × pontual, sono e pensamentos (antiga tela Tendências), dentro do
+ * Acompanhar → Dimensões. Lê até 60 dias antes do fim do período para a faixa habitual.
+ */
+export function TendenciasPanel({ period }: { period: DateRange }): ReactNode {
   const [metric, setMetric] = useState<Metric>('energy');
-  const all = useDays(60);
+  const ctxFrom = addDays(period.to, -59) < period.from ? addDays(period.to, -59) : period.from;
+  const all = useDaysRange({ from: ctxFrom, to: period.to });
   const { settings } = useSettings();
   const wide = useWide();
   if (!all) return <div aria-busy="true" />;
 
-  const list = all.slice(-range), off = all.length - list.length, n = list.length;
+  const list = all.filter((d) => d.date >= period.from), off = all.length - list.length, n = list.length;
   const filled = all.filter((d) => d.energy !== undefined || d.mood !== undefined).length;
   if (filled < 5) {
     return (
       <>
-        <div className="hdr"><div className="eyebrow">Tendências</div></div>
-        <h1 className="title-lg">Seu ritmo<br />ao longo do tempo</h1>
-        <div className="card tint" style={{ marginTop: 18 }}><div className="eyebrow">{COPY.analysis.gathering}</div><h2 className="title" style={{ margin: '8px 0' }}>{filled} de 5 dias</h2>
+        <div className="card tint" style={{ marginTop: 8 }}><div className="eyebrow">{COPY.analysis.gathering}</div><h2 className="title" style={{ margin: '8px 0' }}>{filled} de 5 dias</h2>
           <div className="bar" style={{ margin: '10px 0' }}><i style={{ width: `${(filled / 5) * 100}%` }} /></div><p className="sub">Com mais alguns registros, as tendências aparecem aqui. Em Ajustes → Dados, dá para carregar dados de exemplo.</p></div>
       </>
     );
@@ -79,10 +82,8 @@ export default function TendenciasPage(): ReactNode {
 
   return (
     <>
-      <div className="hdr"><div className="eyebrow">Tendências</div></div>
-      <h1 className="title-lg">Seu ritmo<br />ao longo do tempo</h1>
-      <Seg label="Período" value={range} onChange={setRange} style={{ margin: '18px 0 12px' }}
-        options={[[7, 'Semana'], [30, 'Mês'], [60, '60 dias']] as const} />
+      <div className="sec"><h2>Faixa habitual</h2></div>
+      <p className="sub" style={{ margin: '-4px 0 12px' }}>A faixa sombreada é o seu habitual recente; o que sai dela por vários dias seguidos aparece como sequência.</p>
       <div className="chips" style={{ marginBottom: 12 }}>
         {(Object.keys(META) as (keyof typeof META)[]).map((k) => <button key={k} className={`chip sm ${metric === k ? 'sel' : ''}`} aria-pressed={metric === k} onClick={() => setMetric(k)}>{META[k].name}</button>)}
         <button className={`chip sm ${metric === 'all' ? 'sel' : ''}`} aria-pressed={metric === 'all'} onClick={() => setMetric('all')}>Todos</button>
@@ -113,8 +114,8 @@ export default function TendenciasPage(): ReactNode {
         <div className="sec"><h2>Pensamentos</h2></div>
         <div className="card">
           <TrendChart idle={<span className="muted">Toque no gráfico</span>} readout={(i) => <span className="muted">{xl(i)}</span>}
-            props={{ n, w: wide ? 520 : 346, h: wide ? 210 : 176, label: 'Velocidade dos pensamentos e mente presa', xl, series: [{ vals: list.map((d) => d.speed), color: 'var(--accent)' }, { vals: list.map((d) => d.rumination), color: 'var(--night)', dash: '7 6' }] }} />
-          <div className="legend" style={{ marginTop: 6 }}><span><i style={{ borderColor: 'var(--accent)' }} />Velocidade</span><span><i style={{ borderColor: 'var(--night)', borderTopStyle: 'dashed' }} />Mente presa</span></div>
+            props={{ n, w: wide ? 520 : 346, h: wide ? 210 : 176, label: 'Velocidade dos pensamentos e ruminação', xl, series: [{ vals: list.map((d) => d.speed), color: 'var(--accent)' }, { vals: list.map((d) => d.rumination), color: 'var(--night)', dash: '7 6' }] }} />
+          <div className="legend" style={{ marginTop: 6 }}><span><i style={{ borderColor: 'var(--accent)' }} />Velocidade</span><span><i style={{ borderColor: 'var(--night)', borderTopStyle: 'dashed' }} />Ruminação</span></div>
         </div>
       </div>
 

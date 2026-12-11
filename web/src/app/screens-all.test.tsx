@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
-import { addEpisode, db, getSettings, listEpisodes, listNotes, listPauses, saveBlock, updateSettings, upsertNote } from '@/lib/db';
+import { addEpisode, db, getCheckIn, getSettings, removeCheckIn, listEpisodes, listNotes, listPauses, saveBlock, updateSettings, upsertNote } from '@/lib/db';
 import { loadSampleData } from '@/lib/sample';
 import { todayLocal } from '@/lib/dates';
 
@@ -20,10 +20,9 @@ import SecaoPage from './(app)/ajustes/[secao]/page';
 import CadernoPage from './(app)/caderno/page';
 import HistoricoPage from './(app)/historico/page';
 import HistoricoDiaPage from './(app)/historico/[date]/page';
-import PadroesPage from './(app)/padroes/page';
+import AcompanharPage from './(app)/acompanhar/page';
 import PausaPage from './(app)/pausa/page';
 import ResumoPage from './(app)/resumo/page';
-import TendenciasPage from './(app)/tendencias/page';
 
 const FORBIDDEN = /sintoma|doença|doente|transtorno|paciente|falha|streak/i;
 
@@ -209,12 +208,115 @@ describe('/caderno', () => {
   });
 });
 
+describe('/acompanhar (RF-56)', () => {
+  const abrir = async (search = ''): Promise<void> => {
+    await updateSettings({ onboardingDone: true });
+    at('/acompanhar', search);
+    renderInShell(<AcompanharPage />);
+    await screen.findByRole('heading', { level: 1, name: /Como seus registros/ });
+  };
+
+  it('navegação: Acompanhar e Histórico lado a lado; Tendências e Padrões não existem mais', async () => {
+    await abrir();
+    const lateral = screen.getByRole('complementary', { name: 'Navegação principal' });
+    for (const nome of [/^Hoje$/, /^Acompanhar$/, /^Histórico$/, /^Caderno/, /^Resumo para consulta$/]) expect(within(lateral).getByRole('link', { name: nome })).toBeInTheDocument();
+    expect(within(lateral).getByRole('link', { name: 'Acompanhar' })).toHaveAttribute('aria-current', 'page');
+    const baixo = screen.getByRole('navigation', { name: 'Navegação principal' });
+    expect(within(baixo).getByRole('link', { name: 'Acompanhar' })).toHaveAttribute('href', '/acompanhar');
+    expect(screen.queryByRole('link', { name: /Tendências|Padrões/ })).toBeNull();
+  });
+
+  it('sem nenhum registro: explica, sem gráficos vazios', async () => {
+    await abrir();
+    expect(await screen.findByText(/Ainda não existem registros suficientes para apresentar sua evolução/)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Variação do humor/ })).toBeNull();
+  });
+
+  it('período sem registros: sugere outro período', async () => {
+    await saveBlock(todayLocal(), 'evening', 'mood', { value: 3 });
+    await abrir('periodo=custom&de=2020-01-01&ate=2020-01-10');
+    expect(await screen.findByText(/Não encontramos registros neste intervalo/)).toBeInTheDocument();
+    expect(screen.getByText(/ · 10 dias$/)).toBeInTheDocument();
+  });
+
+  it('personalizado inválido: avisa e mostra os últimos 30 dias', async () => {
+    await saveBlock(todayLocal(), 'evening', 'mood', { value: 3 });
+    await abrir('periodo=custom&de=2026-12-10&ate=2026-01-01');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Intervalo inválido');
+    expect(screen.getByText(/ · 30 dias$/)).toBeInTheDocument();
+  });
+
+  it('os filtros de período mudam a URL, e o período da URL vale para todos os indicadores', async () => {
+    await saveBlock(todayLocal(), 'evening', 'mood', { value: 3 });
+    await abrir('periodo=7');
+    expect(await screen.findByText('de 7 dias')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '7 dias' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: '90 dias' }));
+    expect(nav.replace).toHaveBeenCalledWith('/acompanhar?periodo=90', { scroll: false });
+    await userEvent.click(screen.getByRole('radio', { name: 'Personalizado' }));
+    expect(nav.replace).toHaveBeenLastCalledWith(expect.stringMatching(/periodo=custom&de=\d{4}-\d{2}-\d{2}&ate=\d{4}-\d{2}-\d{2}/), { scroll: false });
+  });
+
+  it('tristeza e irritabilidade juntas; editar e excluir o check-in atualizam a análise', async () => {
+    const hoje = todayLocal();
+    await saveBlock(hoje, 'evening', 'mood', { value: 2, emotions: ['sadness', 'irritability'] });
+    await abrir('periodo=7');
+    const emocoes = await screen.findByRole('list', { name: 'Emoções mais registradas no período' });
+    expect(within(emocoes).getByRole('listitem', { name: 'Tristeza: 1 check-in, 100%' })).toBeInTheDocument();
+    expect(within(emocoes).getByRole('listitem', { name: 'Irritabilidade: 1 check-in, 100%' })).toBeInTheDocument();
+    expect(screen.getByText(/a soma pode passar de 100%/)).toBeInTheDocument();
+    const niveis = screen.getByRole('list', { name: 'Quantas vezes cada nível de humor foi registrado' });
+    expect(within(niveis).getByRole('listitem', { name: 'Abaixo: 1 check-in, 100%' })).toBeInTheDocument();
+    // Edição: troca as emoções.
+    await saveBlock(hoje, 'evening', 'mood', { value: 2, emotions: ['joy'] });
+    expect(await screen.findByRole('listitem', { name: 'Alegria: 1 check-in, 100%' })).toBeInTheDocument();
+    expect(screen.queryByRole('listitem', { name: /Tristeza/ })).toBeNull();
+    // Exclusão: some da análise.
+    const ci = await getCheckIn(hoje, 'evening');
+    await removeCheckIn(ci!.id);
+    expect(await screen.findByText(/Ainda não existem registros suficientes/)).toBeInTheDocument();
+  });
+
+  it('nenhuma emoção marcada: diz isso, sem barras', async () => {
+    await saveBlock(todayLocal(), 'evening', 'mood', { value: 4 });
+    await abrir('periodo=7');
+    expect(await screen.findByText('Nenhuma emoção foi marcada neste período.')).toBeInTheDocument();
+  });
+
+  it('o gráfico do humor abre o dia pelo teclado e tem tabela com link para o registro', async () => {
+    const hoje = todayLocal();
+    await saveBlock(hoje, 'evening', 'mood', { value: 4 });
+    await abrir('periodo=7');
+    const plot = await screen.findByRole('group', { name: /Variação do humor no período.*1 de 7 dias com registro/ });
+    plot.focus();
+    await userEvent.keyboard('{End}');
+    expect(screen.getByText(/: 4$/)).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    expect(nav.push).toHaveBeenCalledWith(`/historico/${hoje}`);
+    expect(screen.getByRole('link', { name: '4' })).toHaveAttribute('href', `/historico/${hoje}`);
+    expect(screen.getAllByText('Sem registro').length).toBe(6); // dias sem registro aparecem como tal, não como 0
+  });
+
+  it('dimensões: um gráfico por escala com dados; a escolha esconde e mostra', async () => {
+    const hoje = todayLocal();
+    await saveBlock(hoje, 'morning', 'sleep', { bedtime: '23:30', wakeTime: '07:00', rest: 4 });
+    await saveBlock(hoje, 'evening', 'energy', { energy: 2 });
+    await abrir('secao=dimensoes&periodo=7');
+    expect(await screen.findByRole('heading', { level: 3, name: 'Duração do sono' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Energia' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3, name: 'Humor' })).toBeNull();
+    expect(screen.getByText(/mediana 7,5 h/)).toBeInTheDocument();
+    expect(screen.getByText(/Sem registros neste período: Humor/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Energia', pressed: true }));
+    expect(screen.queryByRole('heading', { level: 3, name: 'Energia' })).toBeNull();
+  });
+});
+
 describe('telas de análise com dados de exemplo', () => {
   beforeEach(async () => { await loadSampleData(60); await updateSettings({ onboardingDone: true }); });
 
   const cases: [string, string, () => React.ReactNode, string | RegExp][] = [
-    ['/tendencias', 'tendências', () => <TendenciasPage />, /Seu ritmo/],
-    ['/padroes', 'padrões', () => <PadroesPage />, 'O que se repete'],
+    ['/acompanhar', 'acompanhar · visão geral', () => <AcompanharPage />, /Como seus registros/],
     ['/resumo', 'resumo', () => <ResumoPage />, 'Resumo para consulta'],
     ['/historico', 'histórico', () => <HistoricoPage />, 'Seus dias'],
   ];
@@ -228,11 +330,22 @@ describe('telas de análise com dados de exemplo', () => {
     });
   }
 
-  it('padrões: alterna para a aba Explorar', async () => {
-    at('/padroes', 'aba=explorar');
-    renderInShell(<PadroesPage />);
-    const aba = await screen.findByRole('button', { name: 'Explorar' });
-    expect(aba).toHaveClass('on');
+  for (const secao of ['dimensoes', 'relacoes'] as const) {
+    it(`acompanhar · ${secao}: abre com dados e usa só vocabulário neutro`, async () => {
+      at('/acompanhar', `secao=${secao}`);
+      renderInShell(<AcompanharPage />);
+      expect(await screen.findByRole('radio', { name: secao === 'dimensoes' ? 'Dimensões' : 'Relações' })).toHaveAttribute('aria-checked', 'true');
+      await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
+      if (secao === 'dimensoes') expect(await screen.findByRole('heading', { level: 3, name: 'Humor' })).toBeInTheDocument();
+      else expect(await screen.findByRole('radio', { name: 'Explorar' })).toHaveAttribute('aria-checked', 'true');
+      expect(document.body.textContent ?? '').not.toMatch(FORBIDDEN);
+    });
+  }
+
+  it('acompanhar · relações: a subaba Episódios vem da URL (endereço antigo /padroes?aba=episodios)', async () => {
+    at('/acompanhar', 'secao=relacoes&sub=episodios');
+    renderInShell(<AcompanharPage />);
+    expect(await screen.findByRole('radio', { name: 'Episódios' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('histórico: o calendário mostra os dias e abre o dia tocado', async () => {

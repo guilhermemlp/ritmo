@@ -6,7 +6,7 @@ import type { EmotionId } from '@/types';
 
 export const COPY = {
   app: { name: 'Ritmo', discreetName: 'Notas', tagline: 'Um minuto por dia para conhecer o seu ritmo.' },
-  nav: { today: 'Hoje', trends: 'Tendências', patterns: 'Padrões', history: 'Histórico', notebook: 'Caderno', summary: 'Resumo para consulta', settings: 'Ajustes' },
+  nav: { today: 'Hoje', track: 'Acompanhar', history: 'Histórico', notebook: 'Caderno', summary: 'Resumo para consulta', settings: 'Ajustes' },
   greet: { night: 'Boa madrugada', morning: 'Bom dia', afternoon: 'Boa tarde', evening: 'Boa noite' },
   home: {
     checkInMorning: 'Check-in da manhã', checkInMidday: 'Check-in do meio do dia', checkInEvening: 'Check-in da noite',

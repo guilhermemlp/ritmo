@@ -15,6 +15,14 @@ const nextConfig = {
   // Versão do cache do service worker (src/app/sw.js/route.ts): o commit na Vercel, a hora do build no local.
   env: { RITMO_BUILD_ID: (process.env.VERCEL_GIT_COMMIT_SHA ?? '').slice(0, 12) || String(Date.now()) },
   poweredByHeader: false,
+  // Tendências e Padrões viraram seções do Acompanhar (RF-56): links salvos e o app instalado continuam funcionando.
+  async redirects() {
+    return [
+      { source: '/tendencias', destination: '/acompanhar?secao=dimensoes', permanent: false },
+      { source: '/padroes', has: [{ type: 'query', key: 'aba', value: 'episodios' }], destination: '/acompanhar?secao=relacoes&sub=episodios', permanent: false },
+      { source: '/padroes', destination: '/acompanhar?secao=relacoes&sub=explorar', permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

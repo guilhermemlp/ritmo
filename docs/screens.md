@@ -12,12 +12,12 @@ Detalhe memorável: o **anel de 24 h** (Home: sono + check-ins + hora atual; Che
 
 ```
 Primeira abertura ─► Introdução (4) ─► Privacidade ─► Ajuste inicial ─► HOJE
-Celular: barra inferior  Hoje · Tendências · [＋ Episódio] · Padrões · Histórico
-Web:     barra lateral   Registrar episódio · Fazer check-in │ Hoje · Tendências · Padrões │ Histórico · Caderno · Resumo │ Buscar · Ajustes · Bloquear
+Celular: barra inferior  Hoje · Acompanhar · [＋ Episódio] · Histórico · Caderno
+Web:     barra lateral   Registrar episódio · Fazer check-in │ Agora: Hoje │ Ao longo do tempo: Acompanhar · Histórico │ Registros: Caderno · Resumo │ Buscar · Ajustes
 
 HOJE ─┬─► Check-in (blocos) ─► Conclusão ─┬─► Escrever uma nota ─► CADERNO
       ├─► Episódio (folha) ─► Ferramentas do momento (respirar · deixar passar 10 min · minha lista · contato) ─► Escrever sobre isso ─► CADERNO
-      ├─► Tendências · Padrões (Episódios | Explorar) · Histórico (Dias | Caderno) ─► Dia
+      ├─► Acompanhar (Visão geral | Dimensões | Relações) ─► Dia · Histórico (Dias | Caderno) ─► Dia
       ├─► Resumo para consulta (PDF) · Ajustes · Pausa
 ```
 
@@ -30,9 +30,9 @@ HOJE ─┬─► Check-in (blocos) ─► Conclusão ─┬─► Escrever uma 
 | **Check-in em blocos** | "Como está sendo seu dia?"; 5 blocos padrão + opcionais; rodapé fixo com progresso e **Salvar** | RF-45–49 |
 | Conclusão | Tempo gasto, pico e vale do dia, "Escrever uma nota" | RF-11, RF-36 |
 | **Episódio (folha)** | Urgência 1–5 + quando; **Salvar** (1 toque) ou **Adicionar detalhes** (antes, buscava, desfecho, depois); depois: ferramentas do momento | RF-29–32 |
-| **Tendências** | Semana/Mês/60 dias; métrica (Energia, Humor, Agitação, Ansiedade, Todos); faixa habitual + faixa do dia; "Sustentado ou pontual?"; sono (regularidade); pensamentos; números | RF-15–18, RF-36, RF-38 |
-| **Padrões · Episódios** | Contagem, urgência média, horário, "o que vinha antes", buscava × energia, desfecho | RF-40 |
-| **Padrões · Explorar** | Exposição × desfecho × defasagem, com `n`; combinações em destaque; bloqueado até 21 dias | RF-39 |
+| **Acompanhar · Visão geral** | Período 7/14/30/90/personalizado; check-ins, dias com registro, cobertura, dimensões com dados (e diferença para o período anterior); variação do humor (abre o dia); emoções mais registradas; distribuição do humor | RF-56 |
+| **Acompanhar · Dimensões** | Um gráfico por escala com dados (escolha quais ver), observações, mediana e suficiência; abaixo, a antiga Tendências: faixa habitual, "Sustentado ou pontual?", sono, pensamentos, números | RF-56, RF-15–18 |
+| **Acompanhar · Relações** | A antiga Padrões, no período escolhido: Explorar (exposição × desfecho × defasagem) e Episódios | RF-56, RF-39/40 |
 | **Histórico** | Calendário (energia/humor/agitação) e lista com filtros; **Dia** com detalhe e notas | RF-19 |
 | **Caderno** | Lista (busca, tags, fixadas) + editor (autosave, humor, tags, sugestões). Em web: dois painéis | RF-50 |
 | **Resumo para consulta** | Período e seções escolhidos; folha pronta para PDF; CSV | RF-41 |

@@ -28,16 +28,16 @@ export function useUi(): UiApi {
 }
 
 const SIDE = [
-  { k: 'home', href: '/hoje', icon: 'sun', label: COPY.nav.today, grp: 'Acompanhar' },
-  { k: 'trends', href: '/tendencias', icon: 'wave', label: COPY.nav.trends, grp: 'Acompanhar' },
-  { k: 'patterns', href: '/padroes', icon: 'compass', label: COPY.nav.patterns, grp: 'Acompanhar' },
-  { k: 'history', href: '/historico', icon: 'cal', label: COPY.nav.history, grp: 'Registros' },
+  { k: 'home', href: '/hoje', icon: 'sun', label: COPY.nav.today, grp: 'Agora' },
+  // Acompanhar (evolução) e Histórico (cada registro) são coisas diferentes, lado a lado (RF-56).
+  { k: 'track', href: '/acompanhar', icon: 'wave', label: COPY.nav.track, grp: 'Ao longo do tempo' },
+  { k: 'history', href: '/historico', icon: 'cal', label: COPY.nav.history, grp: 'Ao longo do tempo' },
   { k: 'notes', href: '/caderno', icon: 'book', label: COPY.nav.notebook, grp: 'Registros', kb: 'N' },
   { k: 'summary', href: '/resumo', icon: 'file', label: COPY.nav.summary, grp: 'Registros' },
 ] as const;
 
 const sectionOf = (path: string): string =>
-  path.startsWith('/hoje') || path.startsWith('/check-in') ? 'home' : path.startsWith('/tendencias') ? 'trends' : path.startsWith('/padroes') ? 'patterns'
+  path.startsWith('/hoje') || path.startsWith('/check-in') ? 'home' : path.startsWith('/acompanhar') ? 'track'
     : path.startsWith('/historico') ? 'history' : path.startsWith('/caderno') ? 'notes' : path.startsWith('/resumo') ? 'summary'
       : path.startsWith('/ajustes') || path.startsWith('/pausa') ? 'settings' : '';
 
@@ -123,7 +123,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
   const tab = (href: string, k: string, icon: string, label: string): ReactNode => (
     <Link href={href} className={`tab ${sec === k ? 'on' : ''}`} aria-current={sec === k ? 'page' : undefined}><Icon n={icon} /><span>{label}</span></Link>
   );
-  const groups = ['Acompanhar', 'Registros'];
+  const groups = [...new Set(SIDE.map((s) => s.grp))];
 
   return (
     <Ctx.Provider value={api}>
@@ -152,9 +152,9 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
 
           {!bare && !inFlow && (
             <nav className="tabbar" aria-label="Navegação principal">
-              {tab('/hoje', 'home', 'sun', COPY.nav.today)}{tab('/tendencias', 'trends', 'wave', COPY.nav.trends)}
+              {tab('/hoje', 'home', 'sun', COPY.nav.today)}{tab('/acompanhar', 'track', 'wave', COPY.nav.track)}
               <button className="fab" aria-label="Registrar episódio" onClick={() => openEpisode()}><Icon n="plus" s={28} /></button>
-              {tab('/padroes', 'patterns', 'compass', COPY.nav.patterns)}{tab('/historico', 'history', 'cal', COPY.nav.history)}
+              {tab('/historico', 'history', 'cal', COPY.nav.history)}{tab('/caderno', 'notes', 'book', COPY.nav.notebook)}
             </nav>
           )}
 
@@ -182,8 +182,8 @@ function Palette({ onClose }: { onClose: () => void }): ReactNode {
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const cmds: [string, string, () => void][] = [
-    ['Hoje', 'sun', () => router.push('/hoje')], ['Tendências', 'wave', () => router.push('/tendencias')],
-    ['Padrões · Episódios', 'compass', () => router.push('/padroes?aba=episodios')], ['Padrões · Explorar', 'compass', () => router.push('/padroes?aba=explorar')],
+    ['Hoje', 'sun', () => router.push('/hoje')], ['Acompanhar · Visão geral', 'wave', () => router.push('/acompanhar')],
+    ['Acompanhar · Dimensões', 'wave', () => router.push('/acompanhar?secao=dimensoes')], ['Acompanhar · Relações', 'compass', () => router.push('/acompanhar?secao=relacoes')],
     ['Histórico', 'cal', () => router.push('/historico')], ['Caderno', 'book', () => router.push('/caderno')], ['Escrever uma nota', 'edit', () => router.push('/caderno?nova=1')],
     ['Resumo para consulta', 'file', () => router.push('/resumo')], ['Registrar episódio', 'plus', () => openEpisode()], ['Fazer check-in agora', 'check', () => router.push('/check-in')],
     ['Ajustes', 'sliders', () => router.push('/ajustes')], ['Modo Pausa', 'pause', () => router.push('/pausa')],

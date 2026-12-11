@@ -54,7 +54,7 @@ export default function DiaPage(): ReactNode {
       )}
       {ev && (
         <div className="card" style={{ marginTop: 12 }}><div className="eyebrow">Pensamentos e rotina</div>
-          <p className="sub" style={{ marginTop: 6 }}>Velocidade {w(ev.cognition?.speed)} · mente presa {w(ev.cognition?.rumination)}.<br />
+          <p className="sub" style={{ marginTop: 6 }}>Velocidade {w(ev.cognition?.speed)} · ruminação {w(ev.cognition?.rumination)}.<br />
             Cumpriu o essencial: {ev.behavior?.completion === 'yes' ? 'sim' : ev.behavior?.completion === 'partial' ? 'em parte' : ev.behavior?.completion === 'no' ? 'não' : '—'}. Medicação: {yn(ev.routine?.medTaken)}. Exercício: {yn(ev.routine?.exercised)}. Evento estressante: {yn(ev.routine?.stressor)}.</p></div>
       )}
       {data.eps.length > 0 && (

@@ -5,7 +5,7 @@ import { scheduleReminders } from '@/lib/utils/platform';
 import { buildDays } from '@/lib/calculations';
 import { addDays, todayLocal } from '@/lib/dates';
 import { DEFAULT_SETTINGS, db, getSettings, listCheckIns, listEpisodes, listPauses } from '@/lib/db';
-import type { DayRecord, Episode, Factor, Note, Settings } from '@/types';
+import type { CheckIn, DateRange, DayRecord, Episode, Factor, Note, PauseRange, Settings } from '@/types';
 
 /** Configurações ao vivo; enquanto carrega, usa os padrões. */
 export function useSettings(): { settings: Settings; ready: boolean } {
@@ -21,6 +21,29 @@ export function useDays(n: number): DayRecord[] | undefined {
     const [c, e, p, s] = await Promise.all([listCheckIns({ from, to }), listEpisodes({ from, to }), listPauses(), getSettings()]);
     return buildDays(c, e, p, { from, to }, { medTargetTime: s.reminders.morning.time });
   }, [n]);
+}
+
+/** Visão diária de um intervalo qualquer (Acompanhar). Mesma montagem de `useDays`. */
+export function useDaysRange({ from, to }: DateRange): DayRecord[] | undefined {
+  return useLiveQuery(async () => {
+    const [c, e, p, s] = await Promise.all([listCheckIns({ from, to }), listEpisodes({ from, to }), listPauses(), getSettings()]);
+    return buildDays(c, e, p, { from, to }, { medTargetTime: s.reminders.morning.time });
+  }, [from, to]);
+}
+
+export function useEpisodesRange({ from, to }: DateRange): Episode[] | undefined {
+  return useLiveQuery(() => listEpisodes({ from, to }), [from, to]);
+}
+
+/**
+ * Check-ins e pausas de um intervalo, ao vivo: qualquer gravação, edição, exclusão ou sincronização
+ * no banco recalcula as análises. `total` é quantos check-ins existem no aparelho (estado vazio).
+ */
+export function useCheckInsRange({ from, to }: DateRange): { checkIns: CheckIn[]; pauses: PauseRange[]; total: number } | undefined {
+  return useLiveQuery(async () => {
+    const [checkIns, pauses, total] = await Promise.all([listCheckIns({ from, to }), listPauses(), db().checkIns.count()]);
+    return { checkIns, pauses, total };
+  }, [from, to]);
 }
 
 export function useEpisodes(n: number): Episode[] | undefined {

@@ -1,15 +1,14 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   EXPOSURES, OUTCOMES, explore, episodeInterval, episodeStats, topFindings, describe,
   type ExposureKey, type OutcomeKey,
 } from '@/lib/calculations';
 import { COPY } from '@/lib/copy/pt-BR';
-import { useDays, useEpisodes, useSettings } from '@/lib/hooks';
+import { useDaysRange, useEpisodesRange, useSettings } from '@/lib/hooks';
 import { Icon, Seg, nf } from '@/components/ui';
-import type { DayRecord, Episode } from '@/types';
+import type { DateRange, DayRecord, Episode } from '@/types';
 
 const OUT_LABEL: Record<string, string> = { completed: 'Concluí como queria', interrupted: 'Interrompi', not_completed: 'Não consegui concluir' };
 const lc = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
@@ -112,25 +111,19 @@ function Explorar({ days }: { days: DayRecord[] }): ReactNode {
   );
 }
 
-function Inner(): ReactNode {
-  const router = useRouter();
-  const aba = useSearchParams().get('aba') === 'explorar' ? 'explorar' : 'episodios';
-  const days = useDays(60);
-  const eps = useEpisodes(60);
+/**
+ * Episódios e Explorar (antiga tela Padrões), dentro do Acompanhar → Relações, no período escolhido.
+ * `sub` e `onSub` vêm da página (parâmetro `sub` da URL).
+ */
+export function PadroesPanel({ period, sub, onSub }: { period: DateRange; sub: 'episodios' | 'explorar'; onSub: (s: 'episodios' | 'explorar') => void }): ReactNode {
+  const days = useDaysRange(period);
+  const eps = useEpisodesRange(period);
   if (!days || !eps) return <div aria-busy="true" />;
   return (
     <>
-      <div className="hdr"><div className="eyebrow">Padrões</div></div>
-      <h1 className="title-lg">O que se repete</h1>
-      <div className="seg" style={{ margin: '18px 0 14px' }}>
-        <button type="button" className={aba === 'episodios' ? 'on' : ''} aria-current={aba === 'episodios' ? 'page' : undefined} onClick={() => router.replace('/padroes?aba=episodios')}>Episódios</button>
-        <button type="button" className={aba === 'explorar' ? 'on' : ''} aria-current={aba === 'explorar' ? 'page' : undefined} onClick={() => router.replace('/padroes?aba=explorar')}>Explorar</button>
-      </div>
-      <div id="pn">{aba === 'episodios' ? <Episodios eps={eps} days={days} /> : <Explorar days={days} />}</div>
+      <Seg label="Relações" value={sub} onChange={onSub} style={{ margin: '4px 0 14px' }}
+        options={[['explorar', 'Explorar'], ['episodios', 'Episódios']] as const} />
+      <div id="pn">{sub === 'episodios' ? <Episodios eps={eps} days={days} /> : <Explorar days={days} />}</div>
     </>
   );
-}
-
-export default function PadroesPage(): ReactNode {
-  return <Suspense fallback={<div aria-busy="true" />}><Inner /></Suspense>;
 }
