@@ -112,18 +112,21 @@ function Explorar({ days }: { days: DayRecord[] }): ReactNode {
 }
 
 /**
- * Episódios e Explorar (antiga tela Padrões), dentro do Acompanhar → Relações, no período escolhido.
+ * Acompanhar → Relações: Associações (RF-57, vem pronta da página em `associacoes`) e a antiga tela
+ * Padrões (Explorar e Episódios), mantida intacta até as Associações serem validadas.
  * `sub` e `onSub` vêm da página (parâmetro `sub` da URL).
  */
-export function PadroesPanel({ period, sub, onSub }: { period: DateRange; sub: 'episodios' | 'explorar'; onSub: (s: 'episodios' | 'explorar') => void }): ReactNode {
+export type RelSub = 'associacoes' | 'explorar' | 'episodios';
+export function PadroesPanel({ period, sub, onSub, associacoes }: { period: DateRange; sub: RelSub; onSub: (s: RelSub) => void; associacoes: ReactNode }): ReactNode {
   const days = useDaysRange(period);
   const eps = useEpisodesRange(period);
   if (!days || !eps) return <div aria-busy="true" />;
   return (
     <>
       <Seg label="Relações" value={sub} onChange={onSub} style={{ margin: '4px 0 14px' }}
-        options={[['explorar', 'Explorar'], ['episodios', 'Episódios']] as const} />
-      <div id="pn">{sub === 'episodios' ? <Episodios eps={eps} days={days} /> : <Explorar days={days} />}</div>
+        options={[['associacoes', 'Associações'], ['explorar', 'Explorar'], ['episodios', 'Episódios']] as const} />
+      {/* #pn divide em colunas no desktop (layout antigo de Padrões); as Associações usam a largura toda. */}
+      {sub === 'associacoes' ? associacoes : <div id="pn">{sub === 'episodios' ? <Episodios eps={eps} days={days} /> : <Explorar days={days} />}</div>}
     </>
   );
 }

@@ -32,7 +32,7 @@ HOJE ─┬─► Check-in (blocos) ─► Conclusão ─┬─► Escrever uma 
 | **Episódio (folha)** | Urgência 1–5 + quando; **Salvar** (1 toque) ou **Adicionar detalhes** (antes, buscava, desfecho, depois); depois: ferramentas do momento | RF-29–32 |
 | **Acompanhar · Visão geral** | Período 7/14/30/90/personalizado; check-ins, dias com registro, cobertura, dimensões com dados (e diferença para o período anterior); variação do humor (abre o dia); emoções mais registradas; distribuição do humor | RF-56 |
 | **Acompanhar · Dimensões** | Um gráfico por escala com dados (escolha quais ver), observações, mediana e suficiência; abaixo, a antiga Tendências: faixa habitual, "Sustentado ou pontual?", sono, pensamentos, números | RF-56, RF-15–18 |
-| **Acompanhar · Relações** | A antiga Padrões, no período escolhido: Explorar (exposição × desfecho × defasagem) e Episódios | RF-56, RF-39/40 |
+| **Acompanhar · Relações** | Associações (relações sugeridas e escolha livre entre pares compatíveis; mesmo dia ou dia seguinte; dispersão ou faixas por grupo; ρ/efeito, N, intervalo, dados ausentes, como foi medido) e a antiga Padrões, no período escolhido: Explorar e Episódios | RF-57, RF-56, RF-39/40 |
 | **Histórico** | Calendário (energia/humor/agitação) e lista com filtros; **Dia** com detalhe e notas | RF-19 |
 | **Caderno** | Lista (busca, tags, fixadas) + editor (autosave, humor, tags, sugestões). Em web: dois painéis | RF-50 |
 | **Resumo para consulta** | Período e seções escolhidos; folha pronta para PDF; CSV | RF-41 |

@@ -12,14 +12,14 @@ import { COPY } from '@/lib/copy/pt-BR';
 import { parseLocal, todayLocal } from '@/lib/dates';
 import { useCheckInsRange } from '@/lib/hooks';
 import { DayLine, HBars, SufficiencyBadge } from '@/components/charts';
-import { PadroesPanel } from '@/components/acompanhar/Padroes';
+import { Associacoes } from '@/components/acompanhar/Associacoes';
+import { PadroesPanel, type RelSub } from '@/components/acompanhar/Padroes';
 import { TendenciasPanel } from '@/components/acompanhar/Tendencias';
 import { Seg, nf } from '@/components/ui';
 import type { CheckIn, DateRange, PauseRange } from '@/types';
 
 type Secao = 'visao' | 'dimensoes' | 'relacoes';
 type Preset = 7 | 14 | 30 | 90 | 'custom';
-type Sub = 'explorar' | 'episodios';
 
 const SECOES = [['visao', 'Visão geral'], ['dimensoes', 'Dimensões'], ['relacoes', 'Relações']] as const;
 const PRESETS = [[7, '7 dias'], [14, '14 dias'], [30, '30 dias'], [90, '90 dias'], ['custom', 'Personalizado']] as const;
@@ -87,7 +87,7 @@ function VisaoGeral({ checkIns, pauses, period, onOpen }: { checkIns: CheckIn[];
         <div className="acp-head"><p className="muted" style={{ margin: 0 }}>{plural(moodObs.length, 'registro', 'registros')}{med !== undefined ? ` · mediana ${nf(med, Number.isInteger(med) ? 0 : 1)} (escala de 1 a 5)` : ''}</p><SufficiencyBadge s={seriesSufficiency(mood, moodObs.length)} /></div>
         {moodObs.length === 0 ? <Empty>{NO_DATA}</Empty> : <>
           <DayLine points={mood} scale={dimension('mood')} label="Variação do humor no período, de muito abaixo a muito acima do habitual" hrefFor={(d) => `/historico/${d}`} onOpen={onOpen} />
-          <p className="note" style={{ marginTop: 6 }}>Cada ponto é a média dos check-ins do dia. Traço no eixo: dia sem registro de humor; a linha não liga dias com lacuna. Acima ou abaixo do habitual não quer dizer melhor ou pior.</p>
+          <p className="note" style={{ marginTop: 6 }}>Cada ponto é a mediana dos check-ins do dia. Traço no eixo: dia sem registro de humor; a linha não liga dias com lacuna. Acima ou abaixo do habitual não quer dizer melhor ou pior.</p>
         </>}
       </div>
 
@@ -161,7 +161,7 @@ function Inner(): ReactNode {
   const q = useSearchParams();
   const today = useMemo(() => todayLocal(), []);
   const secao: Secao = (SECOES.find(([k]) => k === q.get('secao'))?.[0]) ?? 'visao';
-  const sub: Sub = q.get('sub') === 'episodios' ? 'episodios' : 'explorar';
+  const sub: RelSub = q.get('sub') === 'episodios' ? 'episodios' : q.get('sub') === 'explorar' ? 'explorar' : 'associacoes';
   const { preset, period, invalid } = readPeriod(q, today);
   // Carrega também o período anterior (comparação da Visão geral).
   const data = useCheckInsRange({ from: previousPeriod(period).from, to: period.to });
@@ -203,7 +203,8 @@ function Inner(): ReactNode {
         </div>
       ) : secao === 'visao' ? <VisaoGeral checkIns={data.checkIns} pauses={data.pauses} period={period} onOpen={onOpen} />
         : secao === 'dimensoes' ? <Dimensoes key={`${period.from}${period.to}`} checkIns={data.checkIns} pauses={data.pauses} period={period} onOpen={onOpen} />
-          : <PadroesPanel period={period} sub={sub} onSub={(s) => go({ sub: s })} />}
+          : <PadroesPanel period={period} sub={sub} onSub={(s) => go({ sub: s })}
+            associacoes={<Associacoes checkIns={data.checkIns} pauses={data.pauses} period={period} onOpen={onOpen} />} />}
 
       <p className="note" style={{ margin: '18px 0', textAlign: 'center' }}>Descrições do que foi registrado. Não são diagnóstico, e coincidir não é causar.</p>
     </>

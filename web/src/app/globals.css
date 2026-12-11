@@ -424,3 +424,19 @@ html[data-motion="off"] .chart .draw{stroke-dashoffset:0}
 .acp-delta{font-size:.8rem;color:var(--mute);margin-top:4px}
 @media(min-width:960px){.acp-dims{grid-template-columns:repeat(2,minmax(0,1fr))}.acp-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}}
 @media(max-width:600px){.acp-seg{flex-wrap:wrap}.acp-seg button{flex:1 1 20%}.acp-seg button:last-child{flex-basis:100%}}
+/* Relações (RF-57) */
+.dline .pt.sc{fill-opacity:.78}
+.dline .trend{fill:none;stroke:var(--ink2);stroke-width:2;stroke-dasharray:6 5;stroke-linecap:round}
+.dline .tk.ttl{font-weight:600}
+.gstrips{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.gstrips svg{display:block}
+.gs-l{font-weight:600;font-size:.9rem}
+.gs-ax{font-size:.75rem;color:var(--mute);padding:0 4px}
+.dline .box{fill:var(--surface2);stroke:var(--line2);stroke-width:1.5}
+.dline .med{stroke:var(--ink);stroke-width:2.5;stroke-linecap:round}
+.acp-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 4px}
+.acp-pick label{display:grid;gap:6px;font-size:.8rem;color:var(--mute);font-weight:600}
+.acp-pick select{height:46px;border-radius:14px;border:1px solid var(--line2);background:var(--surface);padding:0 12px;color:var(--ink);width:100%;font:inherit;font-size:.95rem}
+.acp-stat{font-variant-numeric:tabular-nums;margin:8px 0 0}
+.acp-rel .chip small{opacity:.7;margin-left:6px;font-weight:500}
+@media(min-width:960px){.acp-rel .card{max-width:760px}}

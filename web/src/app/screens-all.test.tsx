@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
 import { addEpisode, db, getCheckIn, getSettings, removeCheckIn, listEpisodes, listNotes, listPauses, saveBlock, updateSettings, upsertNote } from '@/lib/db';
 import { loadSampleData } from '@/lib/sample';
-import { todayLocal } from '@/lib/dates';
+import { addDays, todayLocal } from '@/lib/dates';
 
 const params: { current: Record<string, string> } = { current: {} };
 vi.mock('next/navigation', () => ({
@@ -310,6 +310,37 @@ describe('/acompanhar (RF-56)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Energia', pressed: true }));
     expect(screen.queryByRole('heading', { level: 3, name: 'Energia' })).toBeNull();
   });
+
+  it('relações (RF-57): com poucos dias, avisa e não mostra gráfico nem coeficiente', async () => {
+    const hoje = todayLocal();
+    for (let i = 0; i < 3; i++) {
+      await saveBlock(addDays(hoje, -i), 'morning', 'sleep', { bedtime: '23:00', wakeTime: `0${6 + i}:00` });
+      await saveBlock(addDays(hoje, -i), 'evening', 'mood', { value: (2 + i) as 2 });
+    }
+    await abrir('secao=relacoes&periodo=7');
+    expect(await screen.findByRole('heading', { level: 3, name: 'Duração do sono × Humor' })).toBeInTheDocument();
+    expect(screen.getByText('Dados insuficientes')).toBeInTheDocument();
+    expect(screen.getByText(/São 3 dias com as duas informações/)).toBeInTheDocument();
+    expect(screen.getByText(/3 dias com as duas informações, de 7 dias possíveis/)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Duração do sono × Humor/ })).toBeNull();
+    expect(screen.queryByText(/ρ de Spearman/)).toBeNull();
+    expect(screen.getByRole('button', { name: /Duração do sono × Humor/, pressed: true })).toHaveTextContent('3 dias');
+  });
+
+  it('relações (RF-57): escolher as duas só oferece pares compatíveis; defasagem explicada', async () => {
+    await saveBlock(todayLocal(), 'evening', 'mood', { value: 3 });
+    await abrir('secao=relacoes');
+    const primeira = await screen.findByRole('combobox', { name: 'Primeira' });
+    await userEvent.selectOptions(primeira, 'sleepQuality');
+    const segunda = screen.getByRole('combobox', { name: 'Segunda' });
+    const opcoes = within(segunda).getAllByRole('option').map((o) => o.getAttribute('value'));
+    expect(opcoes).not.toContain('sleepQuality');
+    expect(opcoes).toContain('mood');
+    expect(screen.getByRole('heading', { level: 3, name: 'O que mais marcou a noite × Humor' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Dia seguinte' }));
+    expect(screen.getByText(/O que mais marcou a noite de um dia e humor do dia seguinte/)).toBeInTheDocument();
+    expect(screen.getByText(/O sono registrado num dia é a noite que terminou nele/)).toBeInTheDocument();
+  });
 });
 
 describe('telas de análise com dados de exemplo', () => {
@@ -337,7 +368,16 @@ describe('telas de análise com dados de exemplo', () => {
       expect(await screen.findByRole('radio', { name: secao === 'dimensoes' ? 'Dimensões' : 'Relações' })).toHaveAttribute('aria-checked', 'true');
       await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
       if (secao === 'dimensoes') expect(await screen.findByRole('heading', { level: 3, name: 'Humor' })).toBeInTheDocument();
-      else expect(await screen.findByRole('radio', { name: 'Explorar' })).toHaveAttribute('aria-checked', 'true');
+      else {
+        // Relações abre em Associações (RF-57); com 60 dias de exemplo, sono × humor tem estimativa.
+        expect(await screen.findByRole('radio', { name: 'Associações' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('heading', { level: 3, name: 'Duração do sono × Humor' })).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: /Duração do sono × Humor\. \d+ dias/ })).toBeInTheDocument();
+        expect(screen.getByText(/ρ de Spearman = /)).toBeInTheDocument();
+        expect(screen.getByText(/não demonstram causalidade nem substituem avaliação profissional/)).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('radio', { name: 'Explorar' }));
+        expect(nav.replace).toHaveBeenLastCalledWith('/acompanhar?secao=relacoes&sub=explorar', { scroll: false });
+      }
       expect(document.body.textContent ?? '').not.toMatch(FORBIDDEN);
     });
   }

@@ -9,8 +9,8 @@
  *   salvos automaticamente), como o resto do app (`buildDays`).
  * - Dias em pausa ("dia de folga") ficam fora de tudo: não contam como registro nem como dia
  *   sem registro.
- * - Ausência nunca vira zero: um dia sem resposta é `undefined` e não entra em médias,
- *   medianas, contagens de níveis nem denominadores de percentuais.
+ * - Ausência nunca vira zero: um dia sem resposta é `undefined` e não entra em medianas,
+ *   contagens de níveis nem denominadores de percentuais.
  * - Escalas ficam na escala original (1 a 5, relativa ao habitual ou absoluta, conforme o campo).
  */
 import { isPausedOn } from '@/lib/calculations';
@@ -119,24 +119,27 @@ export function coverage(checkIns: readonly CheckIn[], pauses: readonly PauseRan
 
 export interface DayPoint {
   date: LocalDate;
-  /** Média dos check-ins do dia que responderam; undefined = sem registro desse campo. */
+  /** Mediana dos check-ins do dia que responderam; undefined = sem registro desse campo. */
   value?: number;
   /** Quantos check-ins do dia responderam. */
   n: number;
   paused: boolean;
 }
 
-/** Uma série por dia. Vários check-ins no mesmo dia: média aritmética (como `buildDays`). */
+/**
+ * Uma série por dia. Vários check-ins no mesmo dia: mediana (escalas ordinais; um check-in
+ * extremo não arrasta o dia). Com dois check-ins, a mediana é o ponto do meio entre eles.
+ */
 export function dailySeries(checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, k: DimKey): DayPoint[] {
   const dim = dimension(k);
   const recs = recordsIn(checkIns, pauses, p);
   return datesInRange(p).map((date) => {
     const vals = recs.filter((c) => c.date === date).map((c) => dim.get(c.answers)).filter((v): v is number => v !== undefined);
-    return { date, n: vals.length, paused: isPausedOn(date, pauses), value: vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : undefined };
+    return { date, n: vals.length, paused: isPausedOn(date, pauses), value: median(vals) };
   });
 }
 
-/** Valores de cada check-in (sem média por dia), para distribuições e medianas. */
+/** Valores de cada check-in (sem agregar por dia), para distribuições e medianas. */
 export function observations(checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, k: DimKey): number[] {
   const dim = dimension(k);
   return recordsIn(checkIns, pauses, p).map((c) => dim.get(c.answers)).filter((v): v is number => v !== undefined);

@@ -48,7 +48,9 @@ describe('registros e cobertura', () => {
 });
 
 describe('séries por dia', () => {
-  it('média dos check-ins do dia; dia sem resposta é undefined, nunca 0', () => {
+  it('mediana dos check-ins do dia (não a média); dia sem resposta é undefined, nunca 0', () => {
+    const tres = [ci('2027-03-01', { mood: { value: 1 } }, 'morning'), ci('2027-03-01', { mood: { value: 2 } }, 'midday'), ci('2027-03-01', { mood: { value: 5 } })];
+    expect(dailySeries(tres, [], { from: '2027-03-01', to: '2027-03-01' }, 'mood')[0]?.value).toBe(2);
     const s = dailySeries(dados, pausa, P, 'mood');
     expect(s.map((x) => x.value)).toEqual([undefined, 3, undefined, 3, undefined, undefined, undefined]);
     expect(s[1]).toMatchObject({ date: '2026-12-30', n: 2 });
