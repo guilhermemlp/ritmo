@@ -201,7 +201,7 @@ html[data-theme="dark"] .seg{background:var(--surface2)}
 .mstep .v{font:500 1.9rem var(--serif);min-width:2.2ch;text-align:center}.mstep .u{color:var(--mute);margin:0 2px}
 .pfoot{position:sticky;bottom:0;margin:20px -20px -20px;padding:12px 20px calc(env(safe-area-inset-bottom) + 14px);background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);z-index:3}
 .pbar{height:5px;border-radius:3px;background:var(--line2);overflow:hidden;margin-bottom:10px}.pbar i{display:block;height:100%;background:var(--accent);transition:width .4s var(--ease)}
-@media(min-width:960px){.pg{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.pg .span{grid-column:1/-1}.pfoot{margin:24px 0 -72px;padding:14px 0}}
+@media(min-width:960px){.pg{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.pg .span{grid-column:1/-1}.pfoot{bottom:16px;margin:24px -20px 0;padding:14px 20px;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-lg)}}
 
 /* ---------- check-in em blocos (acordeão) ---------- */
 .bks{display:grid;gap:12px}
