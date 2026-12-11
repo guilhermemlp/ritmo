@@ -65,7 +65,7 @@ export async function loadSampleData(days = 60): Promise<void> {
         mood: { value: cl(val) }, energy: { energy: cl(en - 0.2), agitation: cl(ag), anxiety: cl(anx) },
         cognition: { speed: cl(2.8 + (run ? 1 : 0) + nrm() * 0.5), rumination: cl(2.2 + anx * 0.25 - 0.4 + nrm() * 0.5), focus: cl(2.4 + (short ? 0.5 : 0) + nrm() * 0.5) },
         behavior: { initiation: cl(3.3 - (short ? 0.4 : 0) + nrm() * 0.5), sociability: cl(3 + nrm() * 0.6), initiative: cl(3 + (run ? 1 : 0) + nrm() * 0.5), completion: rng() < (run ? 0.5 : 0.74) ? 'yes' : rng() < 0.55 ? 'partial' : 'no' },
-        routine: { medTaken: !medLate || rng() < 0.5, medTime: hm(medLate ? 10.2 : 8 + rng() * 0.5), substances: caf ? ['Cafeína'] : [], caffeineCups: caf, lastCaffeine: hm(lastCaf), exercised: ex, stressor: stress },
+        routine: { medTaken: !medLate || rng() < 0.5, medTime: hm(medLate ? 10.2 : 8 + rng() * 0.5), substances: caf ? ['Cafeína'] : ['Nada'], caffeineCups: caf, lastCaffeine: hm(lastCaf), exercised: ex, stressor: stress },
         impulsivity: {},
       }));
     }

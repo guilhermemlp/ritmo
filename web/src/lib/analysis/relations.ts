@@ -21,7 +21,10 @@ import {
 
 // ---------- mapa das variáveis ----------
 
-export type VarKey = 'mood' | 'energy' | 'agitation' | 'anxiety' | 'sleepHours' | 'rest' | 'sleepQuality';
+export type VarKey =
+  | 'mood' | 'energy' | 'agitation' | 'anxiety' | 'sleepHours' | 'rest' | 'sleepQuality'
+  | 'speed' | 'rumination' | 'focus' | 'initiation' | 'sociability'
+  | 'exercise' | 'stressor' | 'caffeine' | 'impulse';
 
 interface Base {
   key: VarKey;
@@ -46,11 +49,25 @@ export interface CatVar extends Base {
   get: (a: BlockAnswers) => string | undefined;
   /** Ordem de exibição (a do check-in); valores fora da lista vêm depois. */
   order: readonly string[];
+  /** Sim/não do dia: "com" se algum check-in do dia marcou sim; "sem" só se respondeu não. */
+  binary?: { yes: string; no: string };
 }
 export type Var = NumVar | CatVar;
 
 const MEDIAN = 'Mediana dos check-ins do dia.';
 const FIRST = 'Primeiro check-in do dia que respondeu (manhã, depois meio do dia, depois noite).';
+const ANY = '"Com" se algum check-in do dia marcou sim; "sem" só se a pergunta foi respondida com não. Sem resposta, o dia fica de fora.';
+
+/** Sim/não vira o rótulo do grupo; sem resposta continua sem resposta. */
+const yn = (yes: string, no: string, f: (a: BlockAnswers) => boolean | undefined) => ({
+  kind: 'category' as const, night: false, aggregation: ANY, binary: { yes, no }, order: [yes, no] as const,
+  get: (a: BlockAnswers): string | undefined => { const v = f(a); return v === undefined ? undefined : v ? yes : no; },
+});
+/** Cafeína: marcada em "O que você consumiu hoje?"; lista respondida sem ela (inclusive "Nada") = sem cafeína. */
+const caffeineOf = (a: BlockAnswers): boolean | undefined => {
+  const s = a.routine?.substances;
+  return s && s.length ? s.includes('Cafeína') : undefined;
+};
 
 export const VARS: Record<VarKey, Var> = {
   mood: { key: 'mood', kind: 'ordinal', dim: 'mood', label: 'Humor', field: 'mood.value', night: false, aggregation: MEDIAN, hi: 'humor mais acima do habitual', lo: 'humor mais abaixo do habitual', measure: 'Escala de 1 (muito abaixo) a 5 (muito acima), relativa ao seu habitual. Todos os modos.' },
@@ -65,6 +82,15 @@ export const VARS: Record<VarKey, Var> = {
     get: (a) => a.sleep?.quality || undefined,
     order: ['Dormi bem', 'Dormi pouco sem sentir necessidade de mais', 'Tive dificuldade para pegar no sono', 'Acordei várias vezes', 'Acordei muito cedo'],
   },
+  speed: { key: 'speed', kind: 'ordinal', dim: 'speed', label: 'Velocidade dos pensamentos', field: 'cognition.speed', night: false, aggregation: MEDIAN, hi: 'pensamentos mais rápidos', lo: 'pensamentos mais lentos', measure: 'Escala de 1 (bem mais lentos) a 5 (bem mais rápidos), relativa ao habitual. Todos os modos.' },
+  rumination: { key: 'rumination', kind: 'ordinal', dim: 'rumination', label: 'Ruminação', field: 'cognition.rumination', night: false, aggregation: MEDIAN, hi: 'mais ruminação', lo: 'menos ruminação', measure: 'Voltar ao que já aconteceu. Escala de 1 (bem menos) a 5 (bem mais), relativa ao habitual. Todos os modos.' },
+  focus: { key: 'focus', kind: 'ordinal', dim: 'focus', label: 'Dificuldade de concentração', field: 'cognition.focus', night: false, aggregation: MEDIAN, hi: 'mais dificuldade de concentração', lo: 'menos dificuldade de concentração', measure: 'Escala de 1 a 5, relativa ao habitual. Mais alto é mais dificuldade. Todos os modos.' },
+  initiation: { key: 'initiation', kind: 'ordinal', dim: 'initiation', label: 'Começar as tarefas', field: 'behavior.initiation', night: false, aggregation: MEDIAN, hi: 'mais facilidade para começar as tarefas', lo: 'mais dificuldade para começar as tarefas', measure: 'Escala de 1 (bem mais difícil) a 5 (bem mais fácil), relativa ao habitual. Mais alto é mais fácil. Todos os modos.' },
+  sociability: { key: 'sociability', kind: 'ordinal', dim: 'sociability', label: 'Fala e socialização', field: 'behavior.sociability', night: false, aggregation: MEDIAN, hi: 'mais fala e socialização', lo: 'menos fala e socialização', measure: 'Quanto você falou e conviveu. Escala de 1 a 5, relativa ao habitual. Todos os modos. Não é um registro de interações sociais.' },
+  exercise: { key: 'exercise', label: 'Exercício', field: 'routine.exercised', measure: '"Fez exercício hoje?" (sim/não). Só no modo completo e no bloco Rotina. Sem tipo, duração nem intensidade.', ...yn('Dias com exercício', 'Dias sem exercício', (a) => a.routine?.exercised) },
+  stressor: { key: 'stressor', label: 'Evento estressante', field: 'routine.stressor', measure: '"Houve evento estressante?" (sim/não), no bloco Rotina. Todos os modos. Sem intensidade.', ...yn('Dias com evento estressante', 'Dias sem evento estressante', (a) => a.routine?.stressor) },
+  caffeine: { key: 'caffeine', label: 'Cafeína', field: 'routine.substances', measure: 'Cafeína marcada em "O que você consumiu hoje?" (bloco Rotina). Respondida sem cafeína, inclusive "Nada", conta como sem. Quantidade e horário (modo completo) ainda não entram.', ...yn('Dias com cafeína', 'Dias sem cafeína', caffeineOf) },
+  impulse: { key: 'impulse', label: 'Impulso ou episódio', field: 'impulsivity.had', measure: '"Houve algum impulso ou episódio hoje?" (sim/não), no bloco opcional Impulsividade. Só a presença: não há intensidade nem tipo.', ...yn('Dias com impulso ou episódio', 'Dias sem impulso ou episódio', (a) => a.impulsivity?.had) },
 };
 export const VAR_KEYS = Object.keys(VARS) as VarKey[];
 
@@ -73,7 +99,8 @@ export const compatible = (a: VarKey, b: VarKey): boolean => a !== b && !(VARS[a
 
 // ---------- relações sugeridas ----------
 
-export interface RelationDef { id: string; x: VarKey; y: VarKey; group: string }
+/** `lag`: defasagem própria da relação (escolhida ao tocar nela). */
+export interface RelationDef { id: string; x: VarKey; y: VarKey; group: string; lag?: Lag }
 export const RELATIONS: readonly RelationDef[] = [
   { id: 'sono-humor', x: 'sleepHours', y: 'mood', group: 'Sono' },
   { id: 'sono-energia', x: 'sleepHours', y: 'energy', group: 'Sono' },
@@ -83,6 +110,22 @@ export const RELATIONS: readonly RelationDef[] = [
   { id: 'humor-energia', x: 'mood', y: 'energy', group: 'Humor e ativação' },
   { id: 'humor-agitacao', x: 'mood', y: 'agitation', group: 'Humor e ativação' },
   { id: 'ansiedade-agitacao', x: 'anxiety', y: 'agitation', group: 'Humor e ativação' },
+  // Etapa 2 (próxima rodada, parte 1): pensamentos e comportamento.
+  { id: 'sono-velocidade', x: 'sleepHours', y: 'speed', group: 'Pensamentos e comportamento' },
+  { id: 'sono-concentracao', x: 'sleepHours', y: 'focus', group: 'Pensamentos e comportamento' },
+  { id: 'sono-tarefas', x: 'sleepHours', y: 'initiation', group: 'Pensamentos e comportamento' },
+  { id: 'ruminacao-ansiedade', x: 'rumination', y: 'anxiety', group: 'Pensamentos e comportamento' },
+  { id: 'socializacao-humor', x: 'sociability', y: 'mood', group: 'Pensamentos e comportamento' },
+  // Fatores do dia: comparação de dias com e sem.
+  { id: 'exercicio-humor', x: 'exercise', y: 'mood', group: 'Fatores do dia' },
+  { id: 'exercicio-energia', x: 'exercise', y: 'energy', group: 'Fatores do dia' },
+  { id: 'estressor-ansiedade', x: 'stressor', y: 'anxiety', group: 'Fatores do dia' },
+  { id: 'estressor-humor', x: 'stressor', y: 'mood', group: 'Fatores do dia' },
+  // A noite depois da cafeína fica no registro do dia seguinte.
+  { id: 'cafeina-sono', x: 'caffeine', y: 'sleepHours', group: 'Fatores do dia', lag: 1 },
+  { id: 'cafeina-ansiedade', x: 'caffeine', y: 'anxiety', group: 'Fatores do dia' },
+  { id: 'impulso-energia', x: 'impulse', y: 'energy', group: 'Fatores do dia' },
+  { id: 'impulso-agitacao', x: 'impulse', y: 'agitation', group: 'Fatores do dia' },
 ];
 
 // ---------- valor por dia ----------
@@ -95,13 +138,16 @@ const rawOf = (v: Var, a: BlockAnswers): DayValue | undefined => (v.kind === 'ca
 
 /**
  * Um valor por dia para a variável. Escalas do dia: mediana dos check-ins. Campos do bloco Sono
- * (uma noite por dia): o primeiro check-in do dia que respondeu.
+ * (uma noite por dia): o primeiro check-in do dia que respondeu. Sim/não: "com" se algum marcou sim.
  */
 export function dailyValues(checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, key: VarKey): Map<LocalDate, DayValue> {
   const v = VARS[key], out = new Map<LocalDate, DayValue>(), byDay = new Map<LocalDate, CheckIn[]>();
   recordsIn(checkIns, pauses, p).forEach((c) => byDay.set(c.date, [...(byDay.get(c.date) ?? []), c]));
   byDay.forEach((cs, date) => {
-    if (v.night) {
+    if (v.kind === 'category' && v.binary) {
+      const vals = cs.map((c) => v.get(c.answers)).filter((x) => x !== undefined);
+      if (vals.length) out.set(date, vals.includes(v.binary.yes) ? v.binary.yes : v.binary.no);
+    } else if (v.night) {
       const first = [...cs].sort((a, b) => SLOT_ORDER[a.slot] - SLOT_ORDER[b.slot] || a.createdAt.localeCompare(b.createdAt))
         .map((c) => rawOf(v, c.answers)).find((x) => x !== undefined);
       if (first !== undefined) out.set(date, first);
@@ -259,7 +305,11 @@ export function describeRelation(r: RelationResult): string[] {
   if (r.groups.length < 2) { out.push(`Só ${r.groups.length === 1 ? 'uma categoria tem' : 'nenhuma categoria tem'} 5 dias ou mais: não há grupos para comparar.`); return out; }
   if (r.effect === undefined) { out.push(`Com ${r.n} dias dá para olhar a distribuição de cada grupo, mas ainda não para estimar a diferença (a partir de 20).`); return out; }
   const s = r.test === 'mann-whitney' ? cliffStrength(r.effect) : epsilonStrength(r.effect);
-  out.push(s === 'none'
+  const C = VARS[r.cat] as CatVar, ON = O as NumVar;
+  if (C.binary && r.test === 'mann-whitney' && s !== 'none') {
+    const [g0, g1] = r.groups as [Group, Group];
+    out.push(`Nos seus registros, ${lc(g0.label)} tiveram ${r.effect > 0 ? ON.hi : ON.lo} que ${lc(g1.label)} (diferença ${STRENGTH_GROUP[s]}).`);
+  } else out.push(s === 'none'
     ? `Nos seus registros, ${lc(O.label)} teve distribuição parecida entre os grupos.`
     : `Nos seus registros, ${lc(O.label)} teve distribuição ${s === 'weak' ? 'um pouco diferente' : 'diferente'} entre os grupos (diferença ${STRENGTH_GROUP[s]}).`);
   // Épsilon² nunca é negativo: o equivalente a "inclui zero" é o intervalo começar abaixo de 0,01 (nenhuma diferença).

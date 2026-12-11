@@ -260,7 +260,9 @@ export interface GroupRow { label: string; values: readonly number[]; dates: rea
 export function GroupStrips({ groups, axis, label, hrefFor }: { groups: readonly GroupRow[]; axis: AxisDef; label: string; hrefFor: (date: string) => string }): ReactNode {
   const [ref, W] = useWidth();
   const pad = 12, H = 46, iw = W - pad * 2;
-  const sx = (v: number): number => pad + ((v - axis.min) / (axis.max - axis.min)) * iw;
+  // Mesma folga da dispersão: o espalhamento das escalas discretas não passa da borda.
+  const e = axis.discrete ? 0.3 : 0;
+  const sx = (v: number): number => pad + ((v - axis.min + e) / (axis.max - axis.min + 2 * e)) * iw;
   const q = (s: number[], p: number): number => { const i = p * (s.length - 1), lo = Math.floor(i); return s[lo]! + (s[Math.ceil(i)]! - s[lo]!) * (i - lo); };
   return (
     <div className="dline" ref={ref}>
@@ -280,7 +282,11 @@ export function GroupStrips({ groups, axis, label, hrefFor }: { groups: readonly
           );
         })}
       </ul>
-      <div className="row between gs-ax" aria-hidden="true"><span>{axis.lo}</span><span>{axis.mid}</span><span>{axis.hi}</span></div>
+      <svg width={W} height={16} viewBox={`0 0 ${W} 16`} aria-hidden="true" style={{ display: 'block' }}>
+        {([[axis.min, axis.lo, 'start'], [(axis.min + axis.max) / 2, axis.mid, 'middle'], [axis.max, axis.hi, 'end']] as const).map(([v, t, a]) => (
+          <text key={t} x={a === 'start' ? Math.max(2, sx(v) - 8) : a === 'end' ? Math.min(W - 2, sx(v) + 8) : sx(v)} y={12} className="tk" textAnchor={a}>{t}</text>
+        ))}
+      </svg>
       <p className="note" style={{ marginTop: 6 }}>Cada ponto é um dia. Traço vertical: mediana{groups.some((g) => g.values.length >= 10) ? '; caixa: metade central dos dias' : ''}.</p>
       <details className="dline-table">
         <summary>Ver em tabela</summary>

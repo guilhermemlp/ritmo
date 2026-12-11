@@ -38,9 +38,9 @@ export function Associacoes({ checkIns, pauses, period, onOpen }: {
   const [y, setY] = useState<VarKey>('mood');
   const [lag, setLag] = useState<Lag>(0);
   const r = useMemo(() => analyze(checkIns, pauses, period, x, y, lag), [checkIns, pauses, period, x, y, lag]);
-  const counts = useMemo(() => RELATIONS.map((rel) => pairCount(checkIns, pauses, period, rel.x, rel.y, lag)), [checkIns, pauses, period, lag]);
+  const counts = useMemo(() => RELATIONS.map((rel) => pairCount(checkIns, pauses, period, rel.x, rel.y, rel.lag ?? lag)), [checkIns, pauses, period, lag]);
   const hrefFor = (d: string): string => `/historico/${d}`;
-  const pick = (nx: VarKey, ny: VarKey): void => { setX(nx); setY(ny); };
+  const pick = (nx: VarKey, ny: VarKey, l?: Lag): void => { setX(nx); setY(ny); if (l !== undefined) setLag(l); };
   const onX = (nx: VarKey): void => { setX(nx); if (!compatible(nx, y)) setY(VAR_KEYS.find((k) => compatible(nx, k))!); };
   const X = VARS[x], Y = VARS[y], night = X.night || Y.night;
   const title = `${X.label} × ${Y.label}`;
@@ -56,7 +56,7 @@ export function Associacoes({ checkIns, pauses, period, onOpen }: {
           <p className="muted" style={{ margin: '0 0 6px', fontSize: '.85rem' }}>{g}</p>
           <div className="chips">
             {RELATIONS.map((rel, i) => (rel.group !== g ? null : (
-              <button key={rel.id} className={`chip sm ${rel.x === x && rel.y === y ? 'sel' : ''}`} aria-pressed={rel.x === x && rel.y === y} onClick={() => pick(rel.x, rel.y)}>
+              <button key={rel.id} className={`chip sm ${rel.x === x && rel.y === y ? 'sel' : ''}`} aria-pressed={rel.x === x && rel.y === y} onClick={() => pick(rel.x, rel.y, rel.lag)}>
                 {VARS[rel.x].label} × {VARS[rel.y].label}<small>{days(counts[i]!)}</small>
               </button>
             )))}
@@ -81,10 +81,13 @@ export function Associacoes({ checkIns, pauses, period, onOpen }: {
       <p className="note" style={{ marginTop: 6 }}>
         {lag === 0 ? 'As duas informações do mesmo dia.' : `${X.label} de um dia e ${Y.label.toLowerCase()} do dia seguinte.`}
         {night && ' O sono registrado num dia é a noite que terminou nele: no "mesmo dia", a noite já fica ligada ao dia que veio depois dela.'}
+        {night && !X.night && lag === 1 && ' Aqui, cada dia fica ligado à noite que veio depois dele.'}
       </p>
 
       <div className="card" style={{ marginTop: 14 }}>
-        <div className="acp-head"><h3 style={{ margin: 0 }}>{title}</h3><span className={`badge ${r.level === 'descriptive' ? '' : 'y'}`}>{PAIR_LEVEL_LABEL[r.level]}</span></div>
+        <div className="acp-head"><h3 style={{ margin: 0 }}>{title}</h3>{r.kind === 'groups' && r.level !== 'none' && r.groups.length < 2
+          ? <span className="badge y">Sem comparação</span>
+          : <span className={`badge ${r.level === 'descriptive' ? '' : 'y'}`}>{PAIR_LEVEL_LABEL[r.level]}</span>}</div>
         <Stat r={r} />
         <p className="note" style={{ margin: '6px 0 0' }}>
           {days(r.n)} com as duas informações, de {days(r.candidates)} possíveis no período

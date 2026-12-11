@@ -341,6 +341,18 @@ describe('/acompanhar (RF-56)', () => {
     expect(screen.getByText(/O que mais marcou a noite de um dia e humor do dia seguinte/)).toBeInTheDocument();
     expect(screen.getByText(/O sono registrado num dia é a noite que terminou nele/)).toBeInTheDocument();
   });
+
+  it('relações (RF-57): cafeína × sono já abre no dia seguinte (a noite depois da cafeína)', async () => {
+    await saveBlock(todayLocal(), 'evening', 'routine', { substances: ['Cafeína'] });
+    await abrir('secao=relacoes');
+    await userEvent.click(await screen.findByRole('button', { name: /Cafeína × Duração do sono/ }));
+    expect(screen.getByRole('radio', { name: 'Dia seguinte' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('heading', { level: 3, name: 'Cafeína × Duração do sono' })).toBeInTheDocument();
+    expect(screen.getByText(/cada dia fica ligado à noite que veio depois dele/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Exercício × Humor/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Clareza|Alimentação/ })).toBeNull();
+    expect(screen.getByText('Dados insuficientes')).toBeInTheDocument();
+  });
 });
 
 describe('telas de análise com dados de exemplo', () => {

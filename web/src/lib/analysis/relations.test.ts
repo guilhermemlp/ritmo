@@ -145,9 +145,72 @@ describe('categorias (qualidade do sono)', () => {
   });
 });
 
+describe('fatores do dia (sim/não)', () => {
+  const P = { from: '2027-08-01', to: '2027-09-30' };
+  it('"com" se algum check-in do dia marcou sim; "sem" só se respondeu não; sem resposta fica de fora', () => {
+    const d = [
+      ci('2027-08-01', { routine: { exercised: false } }, 'morning'), ci('2027-08-01', { routine: { exercised: true } }),
+      ci('2027-08-02', { routine: { exercised: false } }),
+      ci('2027-08-03', { mood: { value: 3 } }),
+    ];
+    const v = dailyValues(d, [], { from: '2027-08-01', to: '2027-08-03' }, 'exercise');
+    expect([...v.entries()]).toEqual([['2027-08-01', 'Dias com exercício'], ['2027-08-02', 'Dias sem exercício']]);
+  });
+  it('cafeína: marcada = com; lista respondida sem ela (inclusive "Nada") = sem; lista vazia ou ausente = sem resposta', () => {
+    const d = [
+      ci('2027-08-01', { routine: { substances: ['Álcool', 'Cafeína'] } }),
+      ci('2027-08-02', { routine: { substances: ['Nada'] } }),
+      ci('2027-08-03', { routine: { substances: ['Álcool'] } }),
+      ci('2027-08-04', { routine: { substances: [] } }),
+      ci('2027-08-05', { routine: { stressor: true } }),
+    ];
+    const v = dailyValues(d, [], { from: '2027-08-01', to: '2027-08-05' }, 'caffeine');
+    expect([...v.entries()]).toEqual([['2027-08-01', 'Dias com cafeína'], ['2027-08-02', 'Dias sem cafeína'], ['2027-08-03', 'Dias sem cafeína']]);
+  });
+  it('exercício × humor: Mann-Whitney com texto específico e sem causalidade', () => {
+    const d = serie(P.from, 30, (i) => ({ routine: { exercised: i % 2 === 0 }, mood: { value: (i % 2 === 0 ? 4 : 3 - (i % 3 === 0 ? 1 : 0)) as 1 } }));
+    const r = analyze(d, [], P, 'exercise', 'mood', 0) as GroupResult;
+    expect(r).toMatchObject({ kind: 'groups', test: 'mann-whitney', n: 30 });
+    expect(r.groups.map((g) => g.label)).toEqual(['Dias com exercício', 'Dias sem exercício']);
+    expect(r.effect).toBe(1);
+    const t = describeRelation(r).join(' ');
+    expect(t).toMatch(/dias com exercício tiveram humor mais acima do habitual que dias sem exercício \(diferença grande\)/);
+    expect(t).not.toMatch(/caus|melhor|pior|efeito/i);
+  });
+  it('cafeína × sono no dia seguinte: a cafeína de D com a noite registrada em D+1', () => {
+    const d = [ci('2027-08-31', { routine: { substances: ['Cafeína'] } }), ci('2027-09-01', { sleep: bed(5) }, 'morning')];
+    expect(buildPairs(d, [], { from: '2027-08-31', to: '2027-09-01' }, 'caffeine', 'sleepHours', 1).pairs)
+      .toEqual([{ date: '2027-08-31', yDate: '2027-09-01', x: 'Dias com cafeína', y: 5 }]);
+    expect(RELATIONS.find((r) => r.id === 'cafeina-sono')?.lag).toBe(1);
+  });
+  it('só um dos grupos com 5 dias ou mais: não há comparação', () => {
+    const d = serie(P.from, 25, (i) => ({ routine: { stressor: i < 3 }, mood: { value: 3 } }));
+    const r = analyze(d, [], P, 'stressor', 'mood', 0) as GroupResult;
+    expect(r.groups.map((g) => g.label)).toEqual(['Dias sem evento estressante']);
+    expect(r.dropped).toEqual([{ label: 'Dias com evento estressante', n: 3 }]);
+    expect(r.effect).toBeUndefined();
+    expect(describeRelation(r)[0]).toMatch(/não há grupos para comparar/);
+  });
+  it('dois fatores sim/não não se cruzam (categoria × categoria)', () => {
+    expect(compatible('exercise', 'caffeine')).toBe(false);
+    expect(compatible('exercise', 'sleepQuality')).toBe(false);
+    expect(compatible('exercise', 'energy')).toBe(true);
+  });
+});
+
+describe('pensamentos e comportamento', () => {
+  it('começar tarefas: mais alto é mais fácil, e o texto diz isso', () => {
+    const d = serie('2027-10-01', 25, (i) => ({ sleep: bed(4 + (i % 5)), behavior: { initiation: (1 + (i % 5)) as 1 } }));
+    const r = analyze(d, [], { from: '2027-10-01', to: '2027-10-31' }, 'sleepHours', 'initiation', 0) as CorrResult;
+    expect(r.rho).toBeCloseTo(1, 10);
+    expect(describeRelation(r)[0]).toMatch(/mais horas de sono apareceram junto com mais facilidade para começar as tarefas/);
+  });
+});
+
 describe('catálogo', () => {
-  it('as 8 relações desta etapa, todas compatíveis', () => {
-    expect(RELATIONS).toHaveLength(8);
+  it('8 relações da primeira etapa + 13 da segunda, todas compatíveis e sem campos inexistentes', () => {
+    expect(RELATIONS).toHaveLength(21);
+    expect(new Set(RELATIONS.map((r) => r.id)).size).toBe(21);
     RELATIONS.forEach((r) => expect(compatible(r.x, r.y)).toBe(true));
   });
 });
