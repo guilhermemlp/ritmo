@@ -72,9 +72,13 @@ export function buildDays(
   opts: BuildDaysOptions = {},
 ): DayRecord[] {
   const target = timeToMinutes(opts.medTargetTime ?? '08:00') + (opts.medToleranceMin ?? 60);
+  // Agrupa uma vez por data: o Histórico monta meses e anos, e filtrar tudo a cada dia seria lento.
+  const ciBy = new Map<LocalDate, CheckIn[]>(), epBy = new Map<LocalDate, Episode[]>();
+  for (const c of checkIns) ciBy.set(c.date, [...(ciBy.get(c.date) ?? []), c]);
+  for (const e of episodes) epBy.set(e.date, [...(epBy.get(e.date) ?? []), e]);
   return datesInRange(range).map((date): DayRecord => {
     // Ordem do dia (manhã, meio do dia, noite): a noite de sono é a do primeiro check-in que a respondeu.
-    const a = checkIns.filter((c) => c.date === date)
+    const a = [...(ciBy.get(date) ?? [])]
       .sort((x, y) => SLOT_ORDER[x.slot] - SLOT_ORDER[y.slot] || x.createdAt.localeCompare(y.createdAt)).map((c) => c.answers);
     const energies: number[] = a.flatMap((x) => (x.energy?.energy !== undefined ? [x.energy.energy] : []));
     const sleep = a.map((x) => x.sleep).find((s) => s?.bedtime && s.wakeTime);
@@ -97,7 +101,7 @@ export function buildDays(
       lateCaffeine: lastCaf !== undefined ? lastCaf >= LATE_CAFFEINE : undefined,
       exercised: anyYes(routine.map((r) => r.exercised)),
       stressor: anyYes(routine.map((r) => r.stressor)),
-      episodes: episodes.filter((e) => e.date === date),
+      episodes: epBy.get(date) ?? [],
     };
     if (energies.length) { day.energyMin = Math.min(...energies); day.energyMax = Math.max(...energies); }
     if (sleep?.bedtime && sleep.wakeTime) {

@@ -251,6 +251,7 @@ html[data-theme="dark"] .toast button{color:var(--accent)}
 /* ---------- ferramentas do momento ---------- */
 .breath{width:210px;height:210px;margin:10px auto;position:relative;display:grid;place-items:center}
 .breath i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,var(--accent-soft2),var(--accent-soft) 70%);animation:breathe 10s ease-in-out infinite}
+.breath.still i{animation-play-state:paused}
 .breath span{position:relative;font:500 1.4rem var(--serif);color:var(--ink)}
 @keyframes breathe{0%,100%{transform:scale(.55)}40%{transform:scale(1)}50%{transform:scale(1)}}
 .tring{position:relative;width:200px;height:200px;margin:8px auto;display:grid;place-items:center}

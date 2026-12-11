@@ -82,7 +82,8 @@ export default function SecaoPage(): ReactNode {
             <input type="time" aria-label={`Horário ${NAME[k]}`} value={s.reminders[k].time} onChange={(e) => up({ reminders: { ...s.reminders, [k]: { ...s.reminders[k], time: e.target.value } } })} style={{ height: 40, borderRadius: 10, border: '1px solid var(--line2)', background: 'var(--surface)', color: 'var(--ink)', padding: '0 8px' }} />
             <button className="sw" role="switch" aria-checked={s.reminders[k].enabled} aria-label={NAME[k]} onClick={() => { const on = !s.reminders[k].enabled; up({ reminders: { ...s.reminders, [k]: { ...s.reminders[k], enabled: on } } }); if (on) void requestNotificationPermission(); }} /></div>
         ))}</div>
-        <p className="note" style={{ marginTop: 12 }}>Instalar o app na tela inicial deixa os lembretes mais confiáveis. Com o modo discreto, o texto do aviso é neutro: “{COPY.privacy.reminderNeutral}”.</p>
+        <div className="banner" style={{ marginTop: 12 }}><Icon n="info" s={20} /><span>{COPY.reminders.limits}</span></div>
+        <p className="note" style={{ marginTop: 12 }}>Com o modo discreto, o texto do aviso é neutro: “{COPY.privacy.reminderNeutral}”.</p>
       </>
     );
   } else if (secao === 'fatores') {

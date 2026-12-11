@@ -1,7 +1,7 @@
 /**
  * Plataforma (docs/contracts.md §7): permissão de notificação, instalação PWA e lembretes locais.
- * Best effort: sem servidor de push, o lembrete dispara enquanto o app está aberto (ou em segundo plano).
- * Instalar o app deixa os avisos mais confiáveis. Nada sai do aparelho.
+ * Sem servidor de push: o lembrete só dispara enquanto o app está aberto (temporizador na página).
+ * Com o app fechado, nada chega, instalado ou não. Nada sai do aparelho.
  */
 import { COPY } from '@/lib/copy/pt-BR';
 import type { Settings, Slot, TimeOfDay } from '@/types';

@@ -6,7 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { sleepRegularity } from '@/lib/calculations';
 import { COPY } from '@/lib/copy/pt-BR';
 import { useUi } from '@/components/AppShell';
-import { addDays, todayLocal } from '@/lib/dates';
+import { addDays, parseLocal, todayLocal } from '@/lib/dates';
 import { db, endPause, persistStorage } from '@/lib/db';
 import { useDays, useNotes } from '@/lib/hooks';
 import { useSyncStatus } from '@/lib/sync/useSync';
@@ -17,7 +17,15 @@ const REL = COPY.scale.labels;
 const word = (v: number | undefined): string => (v === undefined ? '—' : (REL[Math.min(5, Math.max(1, Math.round(v))) - 1] ?? '—'));
 const slotFor = (h: number): Slot => (h < 12 ? 'morning' : h >= 18 ? 'evening' : 'midday');
 const NAME: Record<Slot, string> = { morning: COPY.home.checkInMorning, midday: COPY.home.checkInMidday, evening: COPY.home.checkInEvening };
-const lastOf = (days: DayRecord[], k: 'mood' | 'energy' | 'agitation'): number | undefined => [...days].reverse().find((d) => d[k] !== undefined)?.[k];
+/** Último dia (fora de folga) com valor registrado: o valor (mediana daquele dia) e a data. */
+const lastOf = (days: DayRecord[], k: 'mood' | 'energy' | 'agitation'): { v: number; date: string } | undefined => {
+  const d = [...days].reverse().find((x) => !x.paused && x[k] !== undefined);
+  return d ? { v: d[k]!, date: d.date } : undefined;
+};
+/** A partir de quantos dias sem registro o último valor aparece como desatualizado. */
+const STALE_DAYS = 3;
+const ago = (date: string, today: string): number => Math.round((parseLocal(today).getTime() - parseLocal(date).getTime()) / 86_400_000);
+const dmShort = (date: string): string => { const x = parseLocal(date); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}`; };
 
 export default function HojePage(): ReactNode {
   const { brand } = useUi();
@@ -79,12 +87,22 @@ export default function HojePage(): ReactNode {
           <div style={{ marginTop: 12 }}>{main}</div>
         </div>
         <div>
-          <div className="sec"><h2>Como você está</h2><Link href="/acompanhar">{COPY.nav.track}</Link></div>
+          {/* Último registro de cada medida, com a data: não é uma avaliação do estado atual. */}
+          <div className="sec"><h2>Últimos registros</h2><Link href="/acompanhar">{COPY.nav.track}</Link></div>
           <div className="g3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10 }}>
             {([['Humor', 'mood', 'var(--accent)'], ['Energia', 'energy', 'var(--sun)'], ['Agitação', 'agitation', 'var(--night)']] as const).map(([t, k, c]) => (
               <div className="card" key={k} style={{ padding: '14px 12px' }}>
                 <div className="eyebrow" style={{ fontSize: '.62rem' }}>{t}</div>
-                <div style={{ font: '500 1.02rem var(--serif)', margin: '6px 0 8px', minHeight: '2.4em' }}>{word(lastOf(days, k))}</div>
+                {(() => {
+                  const l = lastOf(days, k);
+                  if (!l) return <div className="muted" style={{ margin: '6px 0 8px', minHeight: '2.4em' }}>Sem registro em 30 dias</div>;
+                  const n = ago(l.date, today), stale = n >= STALE_DAYS;
+                  const when = n === 0 ? 'Registrado hoje' : n === 1 ? 'Ontem' : `${dmShort(l.date)} · há ${n} dias`;
+                  return (<>
+                    <div style={{ font: '500 1.02rem var(--serif)', margin: '6px 0 2px', minHeight: '1.2em', color: stale ? 'var(--mute)' : undefined }}>{word(l.v)}</div>
+                    <div className={stale ? 'badge y' : 'muted'} style={{ fontSize: '.68rem', marginBottom: 8, display: 'inline-block' }}>{stale ? `Desatualizado · ${when}` : when}</div>
+                  </>);
+                })()}
                 <Spark vals={series(k)} color={c} w={86} h={28} />
               </div>
             ))}

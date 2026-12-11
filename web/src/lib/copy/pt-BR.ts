@@ -70,6 +70,10 @@ export const COPY = {
     local: 'Seus dados ficam só neste aparelho. Nada é enviado para a internet.',
     synced: 'Seus dados ficam neste aparelho e salvos na sua conta.',
     reminderNeutral: 'Você tem um lembrete.' },
+  reminders: {
+    // Sem servidor de push: o aviso só sai com o app aberto (aba ou app instalado em uso).
+    limits: 'Os lembretes só aparecem se o Ritmo estiver aberto no horário, em uma aba ou no app instalado. Com o app fechado, ou com o aparelho economizando bateria, eles não chegam. Instalar o app não muda isso.',
+  },
   reminder: { morning: 'Hora do check-in da manhã.', midday: 'Hora de um registro rápido.', evening: 'Hora do check-in da noite.' },
   help: { support: 'Se você está em sofrimento, o CVV atende 24 horas, de graça, pelo 188.', crisisLine: 'Em crise, ligue para o 188.' },
 } as const;

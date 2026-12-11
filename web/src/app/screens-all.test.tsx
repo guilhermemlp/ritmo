@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
 import { addEpisode, db, getCheckIn, getSettings, removeCheckIn, listEpisodes, listNotes, listPauses, saveBlock, updateSettings, upsertNote } from '@/lib/db';
 import { loadSampleData } from '@/lib/sample';
+import { EpisodeSheet } from '@/components/EpisodeSheet';
 import { addDays, todayLocal } from '@/lib/dates';
 
 const params: { current: Record<string, string> } = { current: {} };
@@ -141,6 +142,12 @@ describe('/ajustes', () => {
     } finally {
       vi.unstubAllEnvs(); // mesmo se falhar, não vaza para os outros testes
     }
+  });
+
+  it('lembretes: explica que só chegam com o app aberto (sem prometer que instalar resolve)', async () => {
+    secao('lembretes');
+    expect(await screen.findByText(/só aparecem se o Ritmo estiver aberto/)).toBeInTheDocument();
+    expect(screen.queryByText(/mais confiáveis/)).toBeNull();
   });
 
   it('privacidade: modo discreto troca o nome do app', async () => {
@@ -431,9 +438,10 @@ describe('telas de análise com dados de exemplo', () => {
   it('histórico: o calendário mostra os dias e abre o dia tocado', async () => {
     at('/historico');
     renderInShell(<HistoricoPage />);
-    const grid = await screen.findByRole('group', { name: 'Calendário dos últimos dias' });
+    // O calendário mostra o mês atual, do dia 1 até hoje.
+    const grid = await screen.findByRole('group', { name: /^Calendário de / });
+    await waitFor(() => expect(within(grid).getAllByRole('button')).toHaveLength(Number(todayLocal().slice(8))));
     const dias = within(grid).getAllByRole('button');
-    expect(dias.length).toBeGreaterThan(20);
     await userEvent.click(dias[dias.length - 1]!);
     expect(nav.push).toHaveBeenCalledWith(`/historico/${todayLocal()}`);
   });
@@ -456,6 +464,40 @@ describe('telas de análise com dados de exemplo', () => {
     renderInShell(<HistoricoDiaPage />);
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(FORBIDDEN);
+  });
+});
+
+describe('episódio → respirar por 1 minuto', () => {
+  it('conta 1 minuto de verdade, termina sozinho, oferece recomeçar e para ao sair', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    try {
+      renderInShell(<EpisodeSheet onClose={() => undefined} />);
+      fireEvent.click(await screen.findByRole('button', { name: /Só quero respirar/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /Respirar por 1 minuto/ }));
+      expect(await screen.findByRole('timer', { name: 'Faltam 60 segundos' })).toBeInTheDocument();
+      await act(async () => { vi.advanceTimersByTime(30_000); });
+      expect(screen.getByRole('timer', { name: 'Faltam 30 segundos' })).toBeInTheDocument();
+      // Pausar segura a contagem.
+      fireEvent.click(screen.getByRole('button', { name: 'Pausar' }));
+      await act(async () => { vi.advanceTimersByTime(20_000); });
+      expect(screen.getByRole('timer', { name: 'Faltam 30 segundos' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+      await act(async () => { vi.advanceTimersByTime(31_000); });
+      expect(screen.getByRole('timer', { name: 'Faltam 0 segundos' })).toBeInTheDocument();
+      expect(screen.getByText('Um minuto concluído. Fique o tempo que precisar.')).toBeInTheDocument();
+      // Concluído: não passa de zero e oferece recomeçar.
+      await act(async () => { vi.advanceTimersByTime(10_000); });
+      expect(screen.getByRole('timer', { name: 'Faltam 0 segundos' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Recomeçar' }));
+      await act(async () => { vi.advanceTimersByTime(5_000); });
+      expect(screen.getByRole('timer', { name: 'Faltam 55 segundos' })).toBeInTheDocument();
+      // Sair e voltar começa de novo, do minuto inteiro.
+      fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+      fireEvent.click(await screen.findByRole('button', { name: /Respirar por 1 minuto/ }));
+      expect(await screen.findByRole('timer', { name: 'Faltam 60 segundos' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -512,8 +554,44 @@ describe('Histórico → abrir, editar e excluir o que foi registrado no dia', (
     await upsertNote({ text: 'nota de hoje' });
     at('/historico');
     renderInShell(<HistoricoPage />);
-    const grid = await screen.findByRole('group', { name: 'Calendário dos últimos dias' });
+    const grid = await screen.findByRole('group', { name: /^Calendário de / });
     await waitFor(() => expect(within(grid).getAllByRole('button').at(-1)).toHaveAccessibleName(/com nota/));
+  });
+});
+
+describe('Histórico completo (além de 60 dias)', () => {
+  beforeEach(() => sessionStorage.clear());
+  const ANTIGO = addDays(todayLocal(), -300);
+
+  it('filtro vale para todo o histórico: acha um episódio de 300 dias atrás, buscando aos poucos', async () => {
+    await addEpisode({ occurredAt: new Date(`${ANTIGO}T12:00:00`).toISOString(), urgency: 2, before: [] });
+    await addEpisode({ occurredAt: new Date().toISOString(), urgency: 3, before: [] });
+    at('/historico');
+    renderInShell(<HistoricoPage />);
+    const [y, m, d] = ANTIGO.split('-');
+    expect(await screen.findByText(`Registros desde ${d}/${m}/${y}.`)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Episódio' }));
+    await waitFor(() => expect(screen.getByText(/^2 dias com esses filtros/)).toBeInTheDocument(), { timeout: 5000 });
+    expect(document.querySelectorAll('.dayrow')).toHaveLength(2);
+  });
+
+  it('lista mostra 20 dias por vez e carrega mais; o calendário volta até o primeiro mês e não passa dele', async () => {
+    for (let i = 0; i < 45; i++) await saveBlock(addDays(todayLocal(), -i * 3), 'morning', 'mood', { value: 3 });
+    at('/historico');
+    renderInShell(<HistoricoPage />);
+    const linhas = (): Element[] => [...document.querySelectorAll('.dayrow')];
+    await waitFor(() => expect(linhas()).toHaveLength(20));
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar mais dias' }));
+    await waitFor(() => expect(linhas()).toHaveLength(40));
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar mais dias' }));
+    await waitFor(() => expect(linhas()).toHaveLength(45), { timeout: 5000 });
+    expect(screen.queryByRole('button', { name: 'Mostrar mais dias' })).toBeNull();
+
+    const anterior = screen.getByRole('button', { name: 'Mês anterior' });
+    const primeiro = addDays(todayLocal(), -44 * 3).slice(0, 7);
+    for (let i = 0; i < 12 && !(anterior as HTMLButtonElement).disabled; i++) await userEvent.click(anterior);
+    expect(anterior).toBeDisabled();
+    expect(screen.getByLabelText('Ir para o mês')).toHaveValue(primeiro);
   });
 });
 

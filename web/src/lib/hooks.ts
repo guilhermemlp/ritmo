@@ -5,7 +5,7 @@ import { scheduleReminders } from '@/lib/utils/platform';
 import { buildDays } from '@/lib/calculations';
 import { addDays, todayLocal } from '@/lib/dates';
 import { DEFAULT_SETTINGS, db, getSettings, listCheckIns, listEpisodes, listPauses } from '@/lib/db';
-import type { CheckIn, DateRange, DayRecord, Episode, Factor, Note, PauseRange, Settings } from '@/types';
+import type { CheckIn, DateRange, DayRecord, Episode, Factor, LocalDate, Note, PauseRange, Settings } from '@/types';
 
 /** Configurações ao vivo; enquanto carrega, usa os padrões. */
 export function useSettings(): { settings: Settings; ready: boolean } {
@@ -56,6 +56,16 @@ export function useNotes(): Note[] | undefined {
 
 export function useFactors(): Factor[] | undefined {
   return useLiveQuery(() => db().factors.toArray(), []);
+}
+
+/** Data do registro mais antigo (check-in, episódio ou nota); undefined se não houver nenhum. */
+export function useEarliestDate(): LocalDate | null | undefined {
+  return useLiveQuery(async () => {
+    const d = db();
+    const firsts = await Promise.all([d.checkIns.orderBy('date').first(), d.episodes.orderBy('date').first(), d.notes.orderBy('date').first()]);
+    const dates = firsts.map((r) => r?.date).filter((x): x is LocalDate => !!x).sort();
+    return dates[0] ?? null;
+  }, []);
 }
 
 /** Quantos registros existem (para decidir o que mostrar no primeiro uso). */

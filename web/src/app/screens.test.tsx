@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
 import { completeCheckIn, db, getCheckIn, getSettings, saveBlock, updateSettings } from '@/lib/db';
-import { todayLocal } from '@/lib/dates';
+import { addDays, todayLocal } from '@/lib/dates';
 import { COPY } from '@/lib/copy/pt-BR';
 
 vi.mock('next/navigation', () => ({
@@ -51,6 +51,23 @@ describe('/hoje', () => {
     renderInShell(<HojePage />);
     expect(await screen.findByRole('link', { name: 'Começar' })).toHaveAttribute('href', '/check-in?slot=evening');
     vi.useRealTimers();
+  });
+});
+
+describe('/hoje — últimos registros com data', () => {
+  it('registro de hoje diz "Registrado hoje"; registro antigo aparece como desatualizado, com a data', async () => {
+    await updateSettings({ onboardingDone: true });
+    const hoje = todayLocal(), antigo = addDays(hoje, -5);
+    await saveBlock(hoje, 'morning', 'mood', { value: 4 });
+    await saveBlock(antigo, 'evening', 'energy', { energy: 2 });
+    renderInShell(<HojePage />);
+    expect(await screen.findByRole('heading', { name: 'Últimos registros' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Como você está' })).toBeNull();
+    expect(screen.getByText('Registrado hoje')).toBeInTheDocument();
+    const [y, m, d] = antigo.split('-');
+    expect(screen.getByText(`Desatualizado · ${d}/${m} · há 5 dias`)).toBeInTheDocument();
+    void y;
+    expect(screen.getByText('Sem registro em 30 dias')).toBeInTheDocument(); // agitação
   });
 });
 

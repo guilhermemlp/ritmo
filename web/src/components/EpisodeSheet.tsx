@@ -14,6 +14,7 @@ const SOUGHT = ['Validação', 'Alívio de tensão', 'Fuga do tédio', 'Conexão
 const OUTCOMES: [string, NonNullable<Episode['outcome']>][] = [['Concluí como queria', 'completed'], ['Interrompi', 'interrupted'], ['Não consegui concluir', 'not_completed']];
 const AFTER = ['Alívio', 'Vazio', 'Indiferente', 'Outro'];
 const URG = ['Leve', 'Moderada', 'Forte', 'Muito forte', 'Intensa'];
+const BREATH_SEC = 60;
 
 type Step = 'urg' | 'detail' | 'saved' | 'menu' | 'breath' | 'timer' | 'list' | 'support';
 
@@ -72,8 +73,26 @@ export function EpisodeSheet({ onClose, episode }: { onClose: () => void; episod
   const iv = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   useEffect(() => () => clearInterval(iv.current), []);
   useEffect(() => { if (!running) return; iv.current = setInterval(() => setLeft((l) => (l <= 1 ? (setRunning(false), 0) : l - 1)), 1000); return () => clearInterval(iv.current); }, [running]);
-  const [breath, setBreath] = useState('Inspire');
-  useEffect(() => { if (step !== 'breath') return; setBreath('Inspire'); let i = 0; const t = setInterval(() => { i++; setBreath(i % 2 ? 'Solte' : 'Inspire'); }, 5000); return () => clearInterval(t); }, [step]);
+  // Deixar passar: sair da tela do contador interrompe a contagem (não segue correndo escondida).
+  useEffect(() => { if (step !== 'timer') setRunning(false); }, [step]);
+
+  /* Respirar: 1 minuto de verdade. Começa ao abrir, termina sozinho em 0 e para ao sair da tela. */
+  const [bLeft, setBLeft] = useState(BREATH_SEC);
+  const [bRun, setBRun] = useState(false);
+  useEffect(() => { if (step === 'breath') { setBLeft(BREATH_SEC); setBRun(true); } else setBRun(false); }, [step]);
+  useEffect(() => {
+    if (!bRun) return;
+    const end = Date.now() + bLeft * 1000; // pelo relógio: não atrasa se a aba ficar lenta
+    const t = setInterval(() => {
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      setBLeft(left);
+      if (left === 0) setBRun(false);
+    }, 250);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bRun]);
+  const bDone = bLeft === 0;
+  const breath = bDone ? 'Pronto' : Math.floor((BREATH_SEC - bLeft) / 5) % 2 ? 'Solte' : 'Inspire';
 
   const urgency = (
     <>
@@ -164,8 +183,13 @@ export function EpisodeSheet({ onClose, episode }: { onClose: () => void; episod
   if (step === 'breath') return (
     <>
       <Head title="Respirar" sub="1 minuto" onClose={onClose} />
-      <div className="breath" aria-label="Círculo de respiração: expande ao inspirar e contrai ao soltar"><i /><span>{breath}</span></div>
-      <p className="sub" style={{ textAlign: 'center' }}>Inspire pelo nariz e solte devagar.</p>
+      <div className={`breath ${bRun ? '' : 'still'}`} aria-hidden="true"><i /><span>{breath}</span></div>
+      <div className="t" role="timer" aria-live="off" aria-label={`Faltam ${bLeft} segundos`} style={{ textAlign: 'center', font: '500 1.6rem var(--serif)' }}>{pad(Math.floor(bLeft / 60))}:{pad(bLeft % 60)}</div>
+      <p className="sub" role="status" style={{ textAlign: 'center' }}>{bDone ? 'Um minuto concluído. Fique o tempo que precisar.' : bRun ? 'Inspire pelo nariz e solte devagar.' : 'Pausado.'}</p>
+      <div style={{ height: 8 }} />
+      {bDone
+        ? <button className="btn primary" onClick={() => { setBLeft(BREATH_SEC); setBRun(true); }}>Recomeçar</button>
+        : <button className="btn primary" onClick={() => setBRun((r) => !r)}>{bRun ? 'Pausar' : 'Continuar'}</button>}
       {back}
     </>
   );
