@@ -439,3 +439,12 @@ html[data-motion="off"] .chart .draw{stroke-dashoffset:0}
 .acp-stat{font-variant-numeric:tabular-nums;margin:8px 0 0}
 .acp-rel .chip small{opacity:.7;margin-left:6px;font-weight:500}
 @media(min-width:960px){.acp-rel .card{max-width:760px}}
+.acp-grp{border-bottom:1px solid var(--line)}
+.acp-grp:first-of-type{border-top:1px solid var(--line)}
+.acp-grp-h{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 2px;background:none;border:0;color:var(--ink);font:600 .95rem var(--sans);text-align:left;cursor:pointer}
+.acp-grp-h small{display:block;font-weight:500;font-size:.8rem;color:var(--mute);margin-top:2px}
+.acp-grp-h svg{transition:transform .15s;color:var(--mute)}
+.acp-grp-h[aria-expanded="true"] svg{transform:rotate(90deg)}
+.acp-grp-h:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.acp-grp .chips{padding:0 0 12px}
+@media(prefers-reduced-motion:reduce){.acp-grp-h svg{transition:none}}

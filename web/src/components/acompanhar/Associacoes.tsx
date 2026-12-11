@@ -6,12 +6,13 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { dimension } from '@/lib/analysis';
 import {
-  DISCLAIMER, RELATIONS, VARS, VAR_KEYS, analyze, compatible, describeRelation, pairCount,
+  DISCLAIMER, RELATIONS, VARS, VAR_KEYS, analyze, compatible, describeRelation, noComparison, pairCount,
   type Lag, type RelationResult, type VarKey,
 } from '@/lib/analysis/relations';
 import { MIN_GROUP_DAYS, PAIR_LEVEL_LABEL } from '@/lib/analysis/stats';
 import { GroupStrips, Scatter, type AxisDef } from '@/components/charts';
-import { Seg, nf } from '@/components/ui';
+import { Icon, Seg, nf } from '@/components/ui';
+import { useEpisodesRange } from '@/lib/hooks';
 import type { CheckIn, DateRange, PauseRange } from '@/types';
 
 const axisOf = (k: VarKey): AxisDef => {
@@ -23,6 +24,7 @@ const axisOf = (k: VarKey): AxisDef => {
 const n2 = (v: number): string => nf(v, 2);
 const days = (n: number): string => `${n} ${n === 1 ? 'dia' : 'dias'}`;
 const GROUPS = [...new Set(RELATIONS.map((r) => r.group))];
+const NONE: readonly never[] = [];
 
 function Stat({ r }: { r: RelationResult }): ReactNode {
   const ci = r.ci ? ` · IC 95%: ${n2(r.ci.lo)} a ${n2(r.ci.hi)}` : '';
@@ -37,11 +39,22 @@ export function Associacoes({ checkIns, pauses, period, onOpen }: {
   const [x, setX] = useState<VarKey>('sleepHours');
   const [y, setY] = useState<VarKey>('mood');
   const [lag, setLag] = useState<Lag>(0);
-  const r = useMemo(() => analyze(checkIns, pauses, period, x, y, lag), [checkIns, pauses, period, x, y, lag]);
-  const counts = useMemo(() => RELATIONS.map((rel) => pairCount(checkIns, pauses, period, rel.x, rel.y, rel.lag ?? lag)), [checkIns, pauses, period, lag]);
+  // Grupos de relações sugeridas recolhidos; o da relação escolhida abre (e pode ser fechado).
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(['Sono']));
+  // Episódios registrados à parte também marcam o dia como "com impulso ou episódio".
+  const episodes = useEpisodesRange(period) ?? NONE;
+  const r = useMemo(() => analyze(checkIns, pauses, period, x, y, lag, episodes), [checkIns, pauses, period, x, y, lag, episodes]);
+  const counts = useMemo(() => RELATIONS.map((rel) => pairCount(checkIns, pauses, period, rel.x, rel.y, rel.lag ?? 0, episodes)), [checkIns, pauses, period, episodes]);
   const hrefFor = (d: string): string => `/historico/${d}`;
-  const pick = (nx: VarKey, ny: VarKey, l?: Lag): void => { setX(nx); setY(ny); if (l !== undefined) setLag(l); };
-  const onX = (nx: VarKey): void => { setX(nx); if (!compatible(nx, y)) setY(VAR_KEYS.find((k) => compatible(nx, k))!); };
+  const openGroupOf = (nx: VarKey, ny: VarKey): void => {
+    const g = RELATIONS.find((rel) => rel.x === nx && rel.y === ny)?.group;
+    if (g) setOpen((o) => new Set([...o, g]));
+  };
+  // Cada relação sugerida traz a própria defasagem; sem defasagem própria, volta ao mesmo dia.
+  const pick = (nx: VarKey, ny: VarKey, l: Lag | undefined): void => { setX(nx); setY(ny); setLag(l ?? 0); openGroupOf(nx, ny); };
+  const toggle = (g: string): void => setOpen((o) => { const n = new Set(o); if (n.has(g)) n.delete(g); else n.add(g); return n; });
+  const onX = (nx: VarKey): void => { const ny = compatible(nx, y) ? y : VAR_KEYS.find((k) => compatible(nx, k))!; setX(nx); setY(ny); openGroupOf(nx, ny); };
+  const onY = (ny: VarKey): void => { setY(ny); openGroupOf(x, ny); };
   const X = VARS[x], Y = VARS[y], night = X.night || Y.night;
   const title = `${X.label} × ${Y.label}`;
   const text = describeRelation(r);
@@ -51,18 +64,27 @@ export function Associacoes({ checkIns, pauses, period, onOpen }: {
       <p className="sub" style={{ margin: '0 0 6px' }}>Como duas informações dos seus registros variaram juntas, dia a dia. Uma associação mostra o que costuma aparecer junto; não mostra o que causa o quê.</p>
 
       <div className="sect">Relações sugeridas</div>
-      {GROUPS.map((g) => (
-        <div key={g} style={{ marginBottom: 8 }}>
-          <p className="muted" style={{ margin: '0 0 6px', fontSize: '.85rem' }}>{g}</p>
-          <div className="chips">
-            {RELATIONS.map((rel, i) => (rel.group !== g ? null : (
-              <button key={rel.id} className={`chip sm ${rel.x === x && rel.y === y ? 'sel' : ''}`} aria-pressed={rel.x === x && rel.y === y} onClick={() => pick(rel.x, rel.y, rel.lag)}>
-                {VARS[rel.x].label} × {VARS[rel.y].label}<small>{days(counts[i]!)}</small>
-              </button>
-            )))}
+      {GROUPS.map((g, gi) => {
+        const rels = RELATIONS.filter((rel) => rel.group === g), on = open.has(g);
+        const has = rels.some((rel) => rel.x === x && rel.y === y);
+        return (
+          <div key={g} className="acp-grp">
+            <button className="acp-grp-h" aria-expanded={on} aria-controls={`acp-grp-${gi}`} onClick={() => toggle(g)}>
+              <span className="grow">{g}<small>{rels.length} relações{has && !on ? ' · inclui a escolhida' : ''}</small></span>
+              <Icon n="right" s={18} />
+            </button>
+            {on && (
+              <div className="chips" id={`acp-grp-${gi}`}>
+                {rels.map((rel) => { const i = RELATIONS.indexOf(rel), sel = rel.x === x && rel.y === y; return (
+                  <button key={rel.id} className={`chip sm ${sel ? 'sel' : ''}`} aria-pressed={sel} onClick={() => pick(rel.x, rel.y, rel.lag)}>
+                    {VARS[rel.x].label} × {VARS[rel.y].label}<small>{days(counts[i]!)}{rel.lag ? ' · dia seguinte' : ''}</small>
+                  </button>
+                ); })}
+              </div>
+            )}
           </div>
-        </div>
-      ))}
+        );
+      })}
 
       <div className="sect">Ou escolha as duas</div>
       <div className="acp-pick">
@@ -72,7 +94,7 @@ export function Associacoes({ checkIns, pauses, period, onOpen }: {
           </select>
         </label>
         <label>Segunda
-          <select value={y} onChange={(e) => setY(e.target.value as VarKey)}>
+          <select value={y} onChange={(e) => onY(e.target.value as VarKey)}>
             {VAR_KEYS.filter((k) => compatible(x, k)).map((k) => <option key={k} value={k}>{VARS[k].label}</option>)}
           </select>
         </label>
@@ -85,7 +107,7 @@ export function Associacoes({ checkIns, pauses, period, onOpen }: {
       </p>
 
       <div className="card" style={{ marginTop: 14 }}>
-        <div className="acp-head"><h3 style={{ margin: 0 }}>{title}</h3>{r.kind === 'groups' && r.level !== 'none' && r.groups.length < 2
+        <div className="acp-head"><h3 style={{ margin: 0 }}>{title}</h3>{noComparison(r)
           ? <span className="badge y">Sem comparação</span>
           : <span className={`badge ${r.level === 'descriptive' ? '' : 'y'}`}>{PAIR_LEVEL_LABEL[r.level]}</span>}</div>
         <Stat r={r} />

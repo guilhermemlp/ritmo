@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '@/lib/dates';
-import { RELATIONS, VARS, analyze, buildPairs, compatible, dailyValues, describeRelation, type CorrResult, type GroupResult } from '@/lib/analysis/relations';
-import type { BlockAnswers, CheckIn, PauseRange, Slot } from '@/types';
+import { RELATIONS, VARS, analyze, buildPairs, compatible, dailyValues, describeRelation, noComparison, type CorrResult, type GroupResult } from '@/lib/analysis/relations';
+import type { BlockAnswers, CheckIn, Episode, PauseRange, Slot } from '@/types';
 
 let seq = 0;
 const ci = (date: string, answers: BlockAnswers, slot: Slot = 'evening', createdAt = `${date}T12:00:00.000Z`): CheckIn => ({
@@ -105,6 +105,17 @@ describe('correlações com dados sintéticos', () => {
   });
 });
 
+describe('resultado inconclusivo', () => {
+  it('intervalo com zero: não afirma direção, diz que não ficou clara', () => {
+    const base: CorrResult = { kind: 'corr', x: 'sleepHours', y: 'mood', lag: 0, n: 60, level: 'descriptive', candidates: 90, withoutX: 30, withoutY: 30, points: [], constant: false, concentrated: false };
+    const t = describeRelation({ ...base, rho: -0.12, ci: { lo: -0.42, hi: 0.17, level: 0.95 } });
+    expect(t).toEqual(['Nos seus registros, não ficou clara uma associação entre duração do sono e humor: a estimativa foi fraca e negativa, mas o intervalo inclui zero.']);
+    expect(t.join(' ')).not.toMatch(/apareceram junto/);
+    const clara = describeRelation({ ...base, rho: 0.45, ci: { lo: 0.2, hi: 0.64, level: 0.95 } });
+    expect(clara[0]).toMatch(/dias com mais horas de sono apareceram junto com humor mais acima do habitual \(associação moderada, positiva\)/);
+  });
+});
+
 describe('categorias (qualidade do sono)', () => {
   const P = { from: '2027-06-01', to: '2027-07-15' };
   const cats = ['Dormi bem', 'Tive dificuldade para pegar no sono', 'Acordei várias vezes'];
@@ -189,7 +200,37 @@ describe('fatores do dia (sim/não)', () => {
     expect(r.groups.map((g) => g.label)).toEqual(['Dias sem evento estressante']);
     expect(r.dropped).toEqual([{ label: 'Dias com evento estressante', n: 3 }]);
     expect(r.effect).toBeUndefined();
-    expect(describeRelation(r)[0]).toMatch(/não há grupos para comparar/);
+    expect(describeRelation(r)[0]).toMatch(/não há dois grupos para comparar/);
+  });
+  it('impulso: junta o check-in e os episódios registrados à parte, por presença, sem contar duas vezes', () => {
+    const ep = (date: string, hour = '15'): Episode => ({ id: `e${date}${hour}`, date, occurredAt: `${date}T${hour}:00:00.000Z`, urgency: 3, before: [] });
+    const d = [
+      ci('2027-08-01', { impulsivity: { had: false } }), // respondeu não, mas registrou episódio: com
+      ci('2027-08-02', { impulsivity: { had: false } }), // não, sem episódio: sem
+      ci('2027-08-03', { impulsivity: { had: true } }), // sim, sem episódio: com
+    ];
+    const eps = [ep('2027-08-01'), ep('2027-08-01', '18'), ep('2027-08-04'), ep('2027-08-05')];
+    const pausa = [{ id: 'p', startDate: '2027-08-05', endDate: '2027-08-05', createdAt: '' } as PauseRange];
+    const v = dailyValues(d, pausa, { from: '2027-08-01', to: '2027-08-06' }, 'impulse', eps);
+    expect([...v.entries()].sort()).toEqual([
+      ['2027-08-01', 'Dias com impulso ou episódio'], ['2027-08-02', 'Dias sem impulso ou episódio'],
+      ['2027-08-03', 'Dias com impulso ou episódio'], ['2027-08-04', 'Dias com impulso ou episódio'],
+    ]);
+    // Sem passar os episódios, o dia 1 contaria como "sem": é o erro que a junção evita.
+    expect(dailyValues(d, pausa, { from: '2027-08-01', to: '2027-08-06' }, 'impulse').get('2027-08-01')).toBe('Dias sem impulso ou episódio');
+    // Episódios não mudam outras variáveis.
+    expect(dailyValues(d, pausa, { from: '2027-08-01', to: '2027-08-06' }, 'stressor', eps).size).toBe(0);
+  });
+  it('um grupo com 5 a 9 dias e o outro com poucos: "sem comparação", não "dados insuficientes"', () => {
+    const d = serie(P.from, 9, (i) => ({ routine: { exercised: i < 7 }, mood: { value: 3 } }));
+    const r = analyze(d, [], P, 'exercise', 'mood', 0) as GroupResult;
+    expect(r.level).toBe('none');
+    expect(noComparison(r)).toBe(true);
+    expect(describeRelation(r)).toEqual(['Só "Dias com exercício" tem 5 dias ou mais (7): não há dois grupos para comparar.']);
+    // Sem nenhum par, continua sendo falta de dados.
+    const vazio = analyze([], [], P, 'exercise', 'mood', 0);
+    expect(noComparison(vazio)).toBe(false);
+    expect(describeRelation(vazio)[0]).toMatch(/São 0 dias com as duas informações/);
   });
   it('dois fatores sim/não não se cruzam (categoria × categoria)', () => {
     expect(compatible('exercise', 'caffeine')).toBe(false);

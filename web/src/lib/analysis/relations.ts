@@ -12,7 +12,7 @@
  */
 import { isPausedOn } from '@/lib/calculations';
 import { addDays, datesInRange } from '@/lib/dates';
-import type { BlockAnswers, CheckIn, DateRange, LocalDate, PauseRange, Slot } from '@/types';
+import type { BlockAnswers, CheckIn, DateRange, Episode, LocalDate, PauseRange, Slot } from '@/types';
 import { dimension, median, recordsIn, type DimKey } from '.';
 import {
   CONCENTRATED, MIN_GROUP_DAYS, blockBootstrap, cliffDelta, cliffStrength, epsilonStrength, kruskalWallis,
@@ -90,7 +90,7 @@ export const VARS: Record<VarKey, Var> = {
   exercise: { key: 'exercise', label: 'Exercício', field: 'routine.exercised', measure: '"Fez exercício hoje?" (sim/não). Só no modo completo e no bloco Rotina. Sem tipo, duração nem intensidade.', ...yn('Dias com exercício', 'Dias sem exercício', (a) => a.routine?.exercised) },
   stressor: { key: 'stressor', label: 'Evento estressante', field: 'routine.stressor', measure: '"Houve evento estressante?" (sim/não), no bloco Rotina. Todos os modos. Sem intensidade.', ...yn('Dias com evento estressante', 'Dias sem evento estressante', (a) => a.routine?.stressor) },
   caffeine: { key: 'caffeine', label: 'Cafeína', field: 'routine.substances', measure: 'Cafeína marcada em "O que você consumiu hoje?" (bloco Rotina). Respondida sem cafeína, inclusive "Nada", conta como sem. Quantidade e horário (modo completo) ainda não entram.', ...yn('Dias com cafeína', 'Dias sem cafeína', caffeineOf) },
-  impulse: { key: 'impulse', label: 'Impulso ou episódio', field: 'impulsivity.had', measure: '"Houve algum impulso ou episódio hoje?" (sim/não), no bloco opcional Impulsividade. Só a presença: não há intensidade nem tipo.', ...yn('Dias com impulso ou episódio', 'Dias sem impulso ou episódio', (a) => a.impulsivity?.had) },
+  impulse: { key: 'impulse', label: 'Impulso ou episódio', field: 'impulsivity.had', measure: 'Duas fontes, por presença no dia (sem contar duas vezes): "Houve algum impulso ou episódio hoje?" no bloco opcional Impulsividade e os episódios registrados à parte (data em que o episódio ocorreu). Com: o check-in marcou sim ou há episódio no dia. Sem: o check-in respondeu não e não há episódio. Não há intensidade nem tipo.', ...yn('Dias com impulso ou episódio', 'Dias sem impulso ou episódio', (a) => a.impulsivity?.had) },
 };
 export const VAR_KEYS = Object.keys(VARS) as VarKey[];
 
@@ -140,7 +140,9 @@ const rawOf = (v: Var, a: BlockAnswers): DayValue | undefined => (v.kind === 'ca
  * Um valor por dia para a variável. Escalas do dia: mediana dos check-ins. Campos do bloco Sono
  * (uma noite por dia): o primeiro check-in do dia que respondeu. Sim/não: "com" se algum marcou sim.
  */
-export function dailyValues(checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, key: VarKey): Map<LocalDate, DayValue> {
+export function dailyValues(
+  checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, key: VarKey, episodes: readonly Episode[] = [],
+): Map<LocalDate, DayValue> {
   const v = VARS[key], out = new Map<LocalDate, DayValue>(), byDay = new Map<LocalDate, CheckIn[]>();
   recordsIn(checkIns, pauses, p).forEach((c) => byDay.set(c.date, [...(byDay.get(c.date) ?? []), c]));
   byDay.forEach((cs, date) => {
@@ -156,6 +158,10 @@ export function dailyValues(checkIns: readonly CheckIn[], pauses: readonly Pause
       if (m !== undefined) out.set(date, m);
     }
   });
+  // Impulso: um episódio registrado à parte também marca o dia como "com" (presença; não soma).
+  if (key === 'impulse' && v.kind === 'category' && v.binary) {
+    for (const e of episodes) if (e.date >= p.from && e.date <= p.to && !isPausedOn(e.date, pauses)) out.set(e.date, v.binary.yes);
+  }
   return out;
 }
 
@@ -171,8 +177,10 @@ export interface Pairs {
   withoutY: number;
 }
 
-export function buildPairs(checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, x: VarKey, y: VarKey, lag: Lag): Pairs {
-  const xs = dailyValues(checkIns, pauses, p, x), ys = dailyValues(checkIns, pauses, p, y);
+export function buildPairs(
+  checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, x: VarKey, y: VarKey, lag: Lag, episodes: readonly Episode[] = [],
+): Pairs {
+  const xs = dailyValues(checkIns, pauses, p, x, episodes), ys = dailyValues(checkIns, pauses, p, y, episodes);
   const pairs: Pair[] = [];
   let candidates = 0, withoutX = 0, withoutY = 0;
   for (const d of datesInRange(p)) {
@@ -221,8 +229,10 @@ export type RelationResult = CorrResult | GroupResult;
 
 const estimable = (l: PairLevel): boolean => l === 'exploratory' || l === 'descriptive';
 
-export function analyze(checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, x: VarKey, y: VarKey, lag: Lag): RelationResult {
-  const { pairs, ...counts } = buildPairs(checkIns, pauses, p, x, y, lag);
+export function analyze(
+  checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, x: VarKey, y: VarKey, lag: Lag, episodes: readonly Episode[] = [],
+): RelationResult {
+  const { pairs, ...counts } = buildPairs(checkIns, pauses, p, x, y, lag, episodes);
   const catKey = VARS[x].kind === 'category' ? x : VARS[y].kind === 'category' ? y : undefined;
 
   if (!catKey) {
@@ -271,8 +281,12 @@ export function analyze(checkIns: readonly CheckIn[], pauses: readonly PauseRang
 }
 
 /** Só o número de pares (barato), para a lista de relações sugeridas. */
-export const pairCount = (checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, x: VarKey, y: VarKey, lag: Lag): number =>
-  buildPairs(checkIns, pauses, p, x, y, lag).pairs.length;
+export const pairCount = (
+  checkIns: readonly CheckIn[], pauses: readonly PauseRange[], p: DateRange, x: VarKey, y: VarKey, lag: Lag, episodes: readonly Episode[] = [],
+): number => buildPairs(checkIns, pauses, p, x, y, lag, episodes).pairs.length;
+
+/** Comparação de grupos sem dois grupos com 5 dias ou mais: existe dado, mas não há o que comparar. */
+export const noComparison = (r: RelationResult): boolean => r.kind === 'groups' && r.groups.length < 2 && r.groups.length + r.dropped.length > 0;
 
 // ---------- texto ----------
 
@@ -284,6 +298,13 @@ const lc = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 export function describeRelation(r: RelationResult): string[] {
   const out: string[] = [];
   const X = VARS[r.x], Y = VARS[r.y];
+  if (noComparison(r)) {
+    const g = r.kind === 'groups' ? r.groups[0] : undefined;
+    out.push(g
+      ? `Só "${g.label}" tem 5 dias ou mais (${g.values.length}): não há dois grupos para comparar.`
+      : 'Nenhuma categoria tem 5 dias ou mais: não há grupos para comparar.');
+    return out;
+  }
   if (r.level === 'none') {
     out.push(`São ${r.n} ${r.n === 1 ? 'dia' : 'dias'} com as duas informações. O gráfico aparece a partir de 10, e a estimativa, a partir de 20.`);
     return out;
@@ -292,8 +313,15 @@ export function describeRelation(r: RelationResult): string[] {
     if (r.constant) { out.push('Uma das informações teve sempre o mesmo valor no período: não há como estimar associação.'); return out; }
     if (r.rho === undefined) { out.push(`Com ${r.n} dias dá para olhar a nuvem de pontos, mas ainda não para estimar a associação (a partir de 20).`); return out; }
     const s = rhoStrength(r.rho), xh = (X as NumVar).hi, yv = r.rho > 0 ? (Y as NumVar).hi : (Y as NumVar).lo;
+    const inconclusive = r.ci !== undefined && r.ci.lo <= 0 && r.ci.hi >= 0;
+    const kind = `${STRENGTH_CORR[s]} e ${r.rho > 0 ? 'positiva' : 'negativa'}`;
     if (s === 'none') out.push(`Nos seus registros, praticamente não houve associação entre ${lc(X.label)} e ${lc(Y.label)} no período.`);
-    else out.push(r.lag === 0
+    // Intervalo com zero: não afirma direção; primeiro diz que não ficou clara, depois a estimativa.
+    else if (inconclusive) {
+      out.push(`Nos seus registros, não ficou clara uma associação entre ${lc(X.label)} e ${lc(Y.label)}: a estimativa foi ${kind}, mas o intervalo inclui zero.`);
+      if (r.concentrated) out.push('Uma das informações ficou quase sempre no mesmo valor; leia com cautela.');
+      return out;
+    } else out.push(r.lag === 0
       ? `Nos seus registros, dias com ${xh} apareceram junto com ${yv} (associação ${STRENGTH_CORR[s]}, ${r.rho > 0 ? 'positiva' : 'negativa'}).`
       : `Nos seus registros, dias com ${xh} foram seguidos de dias com ${yv} (associação ${STRENGTH_CORR[s]}, ${r.rho > 0 ? 'positiva' : 'negativa'}).`);
     if (!r.ci) out.push('Não foi possível calcular um intervalo confiável com estes dados.');
@@ -302,10 +330,14 @@ export function describeRelation(r: RelationResult): string[] {
     return out;
   }
   const O = VARS[r.out];
-  if (r.groups.length < 2) { out.push(`Só ${r.groups.length === 1 ? 'uma categoria tem' : 'nenhuma categoria tem'} 5 dias ou mais: não há grupos para comparar.`); return out; }
   if (r.effect === undefined) { out.push(`Com ${r.n} dias dá para olhar a distribuição de cada grupo, mas ainda não para estimar a diferença (a partir de 20).`); return out; }
   const s = r.test === 'mann-whitney' ? cliffStrength(r.effect) : epsilonStrength(r.effect);
   const C = VARS[r.cat] as CatVar, ON = O as NumVar;
+  const nilMw = r.test === 'mann-whitney' && r.ci !== undefined && r.ci.lo <= 0 && r.ci.hi >= 0;
+  if (s !== 'none' && nilMw) {
+    out.push(`Nos seus registros, não ficou clara uma diferença de ${lc(O.label)} entre os grupos: a estimativa foi uma diferença ${STRENGTH_GROUP[s]}, mas o intervalo inclui zero.`);
+    return out;
+  }
   if (C.binary && r.test === 'mann-whitney' && s !== 'none') {
     const [g0, g1] = r.groups as [Group, Group];
     out.push(`Nos seus registros, ${lc(g0.label)} tiveram ${r.effect > 0 ? ON.hi : ON.lo} que ${lc(g1.label)} (diferença ${STRENGTH_GROUP[s]}).`);

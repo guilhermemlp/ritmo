@@ -345,13 +345,28 @@ describe('/acompanhar (RF-56)', () => {
   it('relações (RF-57): cafeína × sono já abre no dia seguinte (a noite depois da cafeína)', async () => {
     await saveBlock(todayLocal(), 'evening', 'routine', { substances: ['Cafeína'] });
     await abrir('secao=relacoes');
-    await userEvent.click(await screen.findByRole('button', { name: /Cafeína × Duração do sono/ }));
+    // Grupos começam recolhidos, menos o da relação escolhida (Sono).
+    const fatores = await screen.findByRole('button', { name: /^Fatores do dia/ });
+    expect(fatores).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /Cafeína × Duração do sono/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Sono/ })).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(fatores);
+    expect(fatores).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /Cafeína × Duração do sono/ }));
     expect(screen.getByRole('radio', { name: 'Dia seguinte' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('heading', { level: 3, name: 'Cafeína × Duração do sono' })).toBeInTheDocument();
     expect(screen.getByText(/cada dia fica ligado à noite que veio depois dele/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Exercício × Humor/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Clareza|Alimentação/ })).toBeNull();
-    expect(screen.getByText('Dados insuficientes')).toBeInTheDocument();
+    // A relação seguinte, sem defasagem própria, volta ao mesmo dia.
+    await userEvent.click(screen.getByRole('button', { name: /Exercício × Humor/ }));
+    expect(screen.getByRole('radio', { name: 'Mesmo dia' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /^Humor e ativação/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Humor × Energia/ }));
+    expect(screen.getByRole('radio', { name: 'Mesmo dia' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('heading', { level: 3, name: 'Humor × Energia' })).toBeInTheDocument();
+    // Fechar o grupo da relação escolhida avisa que ela está ali.
+    await userEvent.click(screen.getByRole('button', { name: /^Humor e ativação/ }));
+    expect(screen.getByRole('button', { name: /^Humor e ativação/ })).toHaveTextContent('inclui a escolhida');
   });
 });
 
