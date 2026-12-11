@@ -3,6 +3,7 @@
  * Um check-in por (date, slot). Restauração valida TUDO antes de apagar qualquer coisa.
  */
 import Dexie, { type Table } from 'dexie';
+import { emotionLabels } from '@/lib/copy/pt-BR';
 import { todayLocal } from '@/lib/dates';
 import type {
   BlockAnswers, BlockKey, CheckIn, DateRange, Episode, Factor, FactorKind, ISODateTime, LocalDate, Note, PauseRange, Settings, Slot,
@@ -248,7 +249,7 @@ const esc = (v: string | number | undefined): string => {
   return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export const CSV_HEADER = [
-  'data', 'tipo', 'status', 'humor', 'energia', 'agitacao', 'ansiedade', 'dormiu_as', 'acordou_as', 'descanso',
+  'data', 'tipo', 'status', 'humor', 'emocoes', 'energia', 'agitacao', 'ansiedade', 'dormiu_as', 'acordou_as', 'descanso',
   'vel_pensamento', 'ruminacao', 'dificuldade_foco', 'iniciar_tarefas', 'sociabilidade', 'iniciativa', 'concluiu',
   'houve_episodio', 'medicacao', 'medicacao_hora', 'consumo', 'cafe_xicaras', 'ultima_cafeina', 'exercicio', 'estressor',
   'marcas', 'duracao_s',
@@ -260,7 +261,7 @@ export async function exportCsv(range: DateRange): Promise<Blob> {
   const lines = rows.map((c) => {
     const a = c.answers;
     return [
-      c.date, SLOT_PT[c.slot], c.status === 'complete' ? 'completo' : 'rascunho', a.mood?.value, a.energy?.energy,
+      c.date, SLOT_PT[c.slot], c.status === 'complete' ? 'completo' : 'rascunho', a.mood?.value, emotionLabels(a.mood?.emotions).join('|'), a.energy?.energy,
       a.energy?.agitation, a.energy?.anxiety, a.sleep?.bedtime, a.sleep?.wakeTime, a.sleep?.rest, a.cognition?.speed,
       a.cognition?.rumination, a.cognition?.focus, a.behavior?.initiation, a.behavior?.sociability, a.behavior?.initiative,
       a.behavior?.completion === 'yes' ? 'sim' : a.behavior?.completion === 'partial' ? 'em parte' : a.behavior?.completion === 'no' ? 'não' : '',

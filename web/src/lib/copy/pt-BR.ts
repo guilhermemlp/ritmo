@@ -2,6 +2,8 @@
  * Todo texto de interface do Ritmo (docs/contracts.md §9). Tom neutro e acolhedor:
  * sem diagnóstico, sem culpa, sem contagem de dias. `npm test` faz o lint de vocabulário.
  */
+import type { EmotionId } from '@/types';
+
 export const COPY = {
   app: { name: 'Ritmo', discreetName: 'Notas', tagline: 'Um minuto por dia para conhecer o seu ritmo.' },
   nav: { today: 'Hoje', trends: 'Tendências', patterns: 'Padrões', history: 'Histórico', notebook: 'Caderno', summary: 'Resumo para consulta', settings: 'Ajustes' },
@@ -24,9 +26,19 @@ export const COPY = {
     draftSaved: 'Rascunho salvo. Você retoma de onde parou.',
     saved: 'Registro salvo',
   },
+  /** Emoções do bloco Humor, na ordem da tela. O id é o que fica salvo; o rótulo pode mudar. */
+  emotions: {
+    question: 'Quais emoções você percebeu?',
+    hint: 'Marque quantas quiser, ou nenhuma. Elas podem aparecer juntas.',
+    list: [
+      ['joy', 'Alegria'], ['enthusiasm', 'Entusiasmo'], ['calm', 'Tranquilidade'], ['sadness', 'Tristeza'],
+      ['irritability', 'Irritabilidade'], ['anger', 'Raiva'], ['anxiety', 'Ansiedade'], ['fear', 'Medo'],
+      ['frustration', 'Frustração'], ['guilt', 'Culpa'], ['loneliness', 'Solidão'],
+    ] as const satisfies readonly (readonly [EmotionId, string])[],
+  },
   scale: { labels: ['Muito abaixo', 'Abaixo', 'Habitual', 'Acima', 'Muito acima'] as const, usual: 'Habitual', aboveUsual: 'do habitual' },
   blocks: {
-    mood: { n: 1, title: 'Humor', description: 'Acima ou abaixo do habitual descreve intensidade, não significa necessariamente melhor ou pior. Alegria, euforia, irritabilidade e tristeza podem coexistir; use os detalhes para diferenciá-las.' },
+    mood: { n: 1, title: 'Humor', description: 'Acima ou abaixo do habitual descreve intensidade, não significa necessariamente melhor ou pior. Emoções diferentes, como tristeza e irritabilidade, podem coexistir: marque as que perceber.' },
     energy: { n: 2, title: 'Energia e ativação', description: 'Energia, agitação e atividade não são a mesma coisa. Você pode ter muita energia sem inquietação, ou sentir agitação mesmo estando cansada.' },
     sleep: { n: 3, title: 'Sono', description: 'A avaliação geral não substitui duração e descanso. Nos detalhes, diferencie dormir pouco por dificuldade para dormir de dormir pouco sem sentir necessidade de continuar dormindo.' },
     cognition: { n: 4, title: 'Pensamentos e cognição', description: 'Pensamentos rápidos, ruminação, preocupação e dificuldade de concentração podem ter experiências diferentes. A resposta geral é apenas um resumo; detalhe o que ocorreu quando fizer sentido.' },
@@ -54,3 +66,8 @@ export const COPY = {
 } as const;
 
 export type Copy = typeof COPY;
+
+const EMOTION_LABEL: Record<string, string> = Object.fromEntries(COPY.emotions.list);
+/** Rótulos das emoções salvas, na ordem em que foram marcadas. Ids desconhecidos (de versões futuras) ficam de fora. */
+export const emotionLabels = (ids: readonly string[] | undefined): string[] =>
+  (ids ?? []).map((id) => EMOTION_LABEL[id]).filter((l): l is string => !!l);

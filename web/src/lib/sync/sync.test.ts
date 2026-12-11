@@ -251,3 +251,20 @@ describe('regressões', () => {
     expect((await listNotes()).map((x) => x.id).sort()).toEqual(['antiga', 'nova', 'ultima']);
   });
 });
+
+describe('emoções do humor', () => {
+  it('passam de um aparelho para o outro e saem num backup restaurado, como lista', async () => {
+    const conta = jsonbTransport();
+    const A = device(); setDb(A);
+    await saveBlock('2026-03-20', 'evening', 'mood', { value: 3, emotions: ['sadness', 'irritability'] });
+    await connectAccount(USER, undefined, conta);
+    const B = device(); setDb(B);
+    await connectAccount(USER, undefined, conta);
+    expect((await listCheckIns({ from: '2026-03-20', to: '2026-03-20' }))[0]?.answers.mood?.emotions).toEqual(['sadness', 'irritability']);
+
+    const backup = await (await createBackup()).text();
+    const C = device(); setDb(C);
+    await restoreBackup(backup);
+    expect((await listCheckIns({ from: '2026-03-20', to: '2026-03-20' }))[0]?.answers.mood).toEqual({ value: 3, emotions: ['sadness', 'irritability'] });
+  });
+});

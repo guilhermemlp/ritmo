@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
-import { db, getSettings, listNotes, listPauses, updateSettings } from '@/lib/db';
+import { db, getSettings, listNotes, listPauses, saveBlock, updateSettings } from '@/lib/db';
 import { loadSampleData } from '@/lib/sample';
 import { todayLocal } from '@/lib/dates';
 
@@ -240,6 +240,17 @@ describe('telas de análise com dados de exemplo', () => {
     expect(dias.length).toBeGreaterThan(20);
     await userEvent.click(dias[dias.length - 1]!);
     expect(nav.push).toHaveBeenCalledWith(`/historico/${todayLocal()}`);
+  });
+
+  it('histórico do dia: mostra as emoções percebidas junto do humor (e o detalhe antigo)', async () => {
+    const dia = todayLocal();
+    await saveBlock(dia, 'morning', 'mood', { value: 3, emotions: ['sadness', 'irritability'] });
+    await saveBlock(dia, 'evening', 'mood', { value: 4, extra: 'Calma' });
+    at(`/historico/${dia}`);
+    params.current = { date: dia };
+    renderInShell(<HistoricoDiaPage />);
+    expect(await screen.findByText('Emoções: Tristeza, Irritabilidade')).toBeInTheDocument();
+    expect(screen.getByText('Também presente: Calma')).toBeInTheDocument();
   });
 
   it('histórico do dia: abre um dia com registro', async () => {

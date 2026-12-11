@@ -10,7 +10,17 @@ export type Scale5 = 1 | 2 | 3 | 4 | 5;
 export type Slot = 'morning' | 'midday' | 'evening';
 export type CheckInStatus = 'draft' | 'complete';
 
-export interface MoodBlock { value?: Rel5; varied?: boolean; extra?: string; course?: string }
+/** Emoções do bloco Humor (RF-53): ids estáveis, nunca renomear; rótulos em COPY.emotions. */
+export type EmotionId = 'joy' | 'enthusiasm' | 'calm' | 'sadness' | 'irritability' | 'anger' | 'anxiety' | 'fear' | 'frustration' | 'guilt' | 'loneliness';
+export interface MoodBlock {
+  /** Estado geral, relativo ao habitual (não é escala de bem-estar). */
+  value?: Rel5;
+  /** Emoções percebidas: várias ao mesmo tempo; ausente ou vazio = nenhuma. */
+  emotions?: EmotionId[];
+  varied?: boolean; course?: string;
+  /** Legado (escolha única em texto): só lido e editável em registros antigos. Não converter em `emotions`. */
+  extra?: string;
+}
 export interface EnergyBlock { energy?: Rel5; agitation?: Rel5; anxiety?: Rel5; varied?: boolean; combo?: string; course?: string }
 export interface SleepBlock { bedtime?: TimeOfDay; wakeTime?: TimeOfDay; rest?: Rel5; quality?: string; awakenings?: string }
 export interface CognitionBlock { speed?: Rel5; rumination?: Rel5; focus?: Rel5; main?: string }

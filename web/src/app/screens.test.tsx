@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
-import { getCheckIn, getSettings, updateSettings } from '@/lib/db';
+import { getCheckIn, getSettings, saveBlock, updateSettings } from '@/lib/db';
 import { todayLocal } from '@/lib/dates';
 import { COPY } from '@/lib/copy/pt-BR';
 
@@ -68,6 +68,62 @@ describe('/check-in', () => {
       expect(ci?.answers).toBeDefined();
       expect(ci?.answers).toEqual({ mood: { value: 4 } });
     });
+  });
+});
+
+describe('/check-in — emoções no bloco Humor', () => {
+  const abrir = async (): Promise<void> => {
+    await updateSettings({ onboardingDone: true });
+    route.path = '/check-in';
+    route.search = 'slot=midday';
+    renderInShell(<CheckInPage />);
+    await screen.findByText('Quais emoções você percebeu?');
+  };
+  const chip = (nome: string): HTMLElement => screen.getByRole('button', { name: nome });
+  const humor = async (): Promise<unknown> => (await getCheckIn(todayLocal(), 'midday'))?.answers.mood;
+
+  it('tristeza e irritabilidade ao mesmo tempo, com o humor habitual', async () => {
+    await abrir();
+    await userEvent.click(screen.getAllByRole('radio', { name: 'Habitual' })[0]!);
+    await waitFor(async () => expect(await humor()).toEqual({ value: 3 }));
+    await userEvent.click(chip('Tristeza'));
+    await waitFor(async () => expect(await humor()).toEqual({ value: 3, emotions: ['sadness'] }));
+    await userEvent.click(chip('Irritabilidade'));
+    await waitFor(async () => expect(await humor()).toEqual({ value: 3, emotions: ['sadness', 'irritability'] }));
+    expect(chip('Tristeza')).toHaveAttribute('aria-pressed', 'true');
+    expect(chip('Irritabilidade')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('combinações que parecem contraditórias são aceitas, e tirar uma emoção funciona', async () => {
+    await abrir();
+    for (const e of ['Entusiasmo', 'Ansiedade', 'Irritabilidade', 'Tranquilidade']) await userEvent.click(chip(e));
+    await waitFor(async () => expect(await humor()).toEqual({ emotions: ['enthusiasm', 'anxiety', 'irritability', 'calm'] }));
+    await userEvent.click(chip('Tranquilidade'));
+    await waitFor(async () => expect(await humor()).toEqual({ emotions: ['enthusiasm', 'anxiety', 'irritability'] }));
+  });
+
+  it('humor sem nenhuma emoção conclui normalmente', async () => {
+    await abrir();
+    await userEvent.click(screen.getAllByRole('radio', { name: 'Acima' })[0]!);
+    await userEvent.click(screen.getByRole('button', { name: COPY.checkIn.save }));
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/hoje'));
+    const ci = await getCheckIn(todayLocal(), 'midday');
+    expect(ci?.status).toBe('complete');
+    expect(ci?.answers.mood).toEqual({ value: 4 });
+  });
+
+  it('registro antigo: o detalhe de escolha única continua visível e editável, sem virar emoção', async () => {
+    await saveBlock(todayLocal(), 'midday', 'mood', { value: 2, extra: 'Euforia' });
+    await abrir();
+    expect(screen.getByRole('combobox', { name: /o que mais esteve presente/ })).toHaveValue('Euforia');
+    expect(await humor()).toEqual({ value: 2, extra: 'Euforia' });
+    await userEvent.click(chip('Tristeza'));
+    await waitFor(async () => expect(await humor()).toEqual({ value: 2, extra: 'Euforia', emotions: ['sadness'] }));
+  });
+
+  it('registro novo não mostra o detalhe antigo de escolha única', async () => {
+    await abrir();
+    expect(screen.queryByRole('combobox', { name: /o que mais esteve presente/ })).toBeNull();
   });
 });
 

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ReactNode } from 'react';
-import { COPY } from '@/lib/copy/pt-BR';
+import { COPY, emotionLabels } from '@/lib/copy/pt-BR';
 import { parseLocal } from '@/lib/dates';
 import { db } from '@/lib/db';
 import { Icon, pad } from '@/components/ui';
@@ -41,8 +41,10 @@ export default function DiaPage(): ReactNode {
         <div className="card" style={{ marginTop: 12 }}>
           <div className="eyebrow" style={{ marginBottom: 4 }}>Humor, energia e agitação</div>
           {cis.map((c) => (
-            <div key={c.id} className="row between" style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
-              <b>{SLOT[c.slot]}</b><span className="muted">Humor {w(c.answers.mood?.value)} · Energia {w(c.answers.energy?.energy)} · Agitação {w(c.answers.energy?.agitation)}</span>
+            <div key={c.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
+              <div className="row between"><b>{SLOT[c.slot]}</b><span className="muted">Humor {w(c.answers.mood?.value)} · Energia {w(c.answers.energy?.energy)} · Agitação {w(c.answers.energy?.agitation)}</span></div>
+              {emotionLabels(c.answers.mood?.emotions).length > 0 && <div className="sub" style={{ marginTop: 2 }}>Emoções: {emotionLabels(c.answers.mood?.emotions).join(', ')}</div>}
+              {c.answers.mood?.extra && <div className="sub" style={{ marginTop: 2 }}>Também presente: {c.answers.mood.extra}</div>}
             </div>
           ))}
         </div>

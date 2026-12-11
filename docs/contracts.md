@@ -29,7 +29,14 @@ export type Slot = 'morning' | 'midday' | 'evening';
 export type CheckInStatus = 'draft' | 'complete';
 
 /** Os 5 blocos padrão são sempre oferecidos; 3 são opcionais (Settings.optionalBlocks). */
-export interface MoodBlock      { value?: Rel5; varied?: boolean; extra?: string; course?: string }
+/** Emoções do bloco Humor (RF-53): ids estáveis, nunca renomear; o rótulo pt-BR fica em copy. */
+export type EmotionId = 'joy' | 'enthusiasm' | 'calm' | 'sadness' | 'irritability' | 'anger' | 'anxiety' | 'fear' | 'frustration' | 'guilt' | 'loneliness';
+export interface MoodBlock      {
+  value?: Rel5;              // estado geral, relativo ao habitual (não é escala de bem-estar)
+  emotions?: EmotionId[];    // emoções percebidas, várias ao mesmo tempo; ausente ou [] = nenhuma
+  varied?: boolean; course?: string;
+  extra?: string;            // legado (escolha única, texto): só lido e editável em registros antigos; não converter
+}
 export interface EnergyBlock    { energy?: Rel5; agitation?: Rel5; anxiety?: Rel5; varied?: boolean; combo?: string; course?: string }
 export interface SleepBlock     { bedtime?: TimeOfDay; wakeTime?: TimeOfDay; rest?: Rel5; quality?: string; awakenings?: string }
 export interface CognitionBlock { speed?: Rel5; rumination?: Rel5; focus?: Rel5; main?: string }
@@ -88,7 +95,7 @@ this.version(1).stores({
   settings: 'id',
 });
 ```
-Migrações: nova `version(n+1)` com `.upgrade()`; nunca editar versão publicada. `version(2)` (sync): tabelas `outbox` e `syncMeta`, ver `backend-contracts.md` §6. `settings` tem sempre a linha `singleton`. Na abertura: `navigator.storage?.persist?.()`.
+Migrações: nova `version(n+1)` com `.upgrade()`; nunca editar versão publicada. Campos opcionais novos dentro de `answers` (ex.: `mood.emotions`, RF-53) não pedem migração nem mudam `schemaVersion`/`formatVersion`: registros antigos simplesmente não têm o campo, e ids desconhecidos são preservados e ignorados na tela. `version(2)` (sync): tabelas `outbox` e `syncMeta`, ver `backend-contracts.md` §6. `settings` tem sempre a linha `singleton`. Na abertura: `navigator.storage?.persist?.()`.
 
 ## 4. API de dados (`src/lib/db/index.ts`, arquivo único) — todas `async`, testáveis com `fake-indexeddb`
 
@@ -134,7 +141,7 @@ Entrada comum: `{ days: DayRecord[]; pauses: PauseRange[] }`. `DayRecord` é a v
 
 ## 6. CSV, backup e privacidade
 
-- **CSV:** UTF-8 com BOM, separador `;`, `\r\n`, booleanos `sim/não`, listas `a|b`, ausente vazio. Uma linha por check-in; episódios em CSV separado (`ritmo_episodios_*.csv`). Cabeçalhos pt-BR.
+- **CSV:** UTF-8 com BOM, separador `;`, `\r\n`, booleanos `sim/não`, listas `a|b`, ausente vazio. Uma linha por check-in; a coluna `emocoes` (logo após `humor`) traz os rótulos pt-BR das emoções (`Tristeza|Irritabilidade`); episódios em CSV separado (`ritmo_episodios_*.csv`). Cabeçalhos pt-BR.
 - **Backup JSON:** `{ app:'ritmo', formatVersion:1, schemaVersion:1, exportedAt, settings, checkIns, episodes, notes, factors, pauses }`. Validação Zod; versão maior → `BACKUP_VERSION`.
 - **Resumo (PDF):** gerado no aparelho (`window.print` com CSS de impressão). Seções escolhidas pelo usuário; episódios podem ficar de fora; **notas nunca entram por padrão**.
 - **Modo discreto:** nome/ícone/notificações neutros.

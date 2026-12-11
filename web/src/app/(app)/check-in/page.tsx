@@ -20,8 +20,10 @@ type Item =
   | { t: 'chips'; k: string; l: string; src?: 'subs' | 'tags'; list?: string[] }
   | { t: 'step'; k: string; l: string; def: number; when?: (b: Rec) => boolean }
   | { t: 'time'; k: string; l: string; def: [number, number]; when?: (b: Rec) => boolean }
+  | { t: 'multi'; k: string; l: string; hint?: string; opts: readonly (readonly [string, string])[] }
   | { t: 'var' } | { t: 'sleep' } | { t: 'imp' };
-interface Sel { k: string; l: string; opts: string[] }
+/** `legacy`: detalhe antigo, mostrado só quando o registro já tem esse valor (para ver, mudar ou limpar). */
+interface Sel { k: string; l: string; opts: string[]; legacy?: boolean }
 interface Cfg { id: BlockKey; n: number; title: string; description: string; opt?: 'impulsivity' | 'routine' | 'cycle'; items: Item[]; sel: Sel[] }
 
 const YN: [string, unknown][] = [['Sim', true], ['Não', false]];
@@ -30,8 +32,9 @@ const sc = (k: string, l?: string, lo?: string, hi?: string, mid?: string): Item
 function blocks(complete: boolean, usesMed: boolean): Cfg[] {
   const B = COPY.blocks;
   return [
-    { id: 'mood', n: 1, title: B.mood.title, description: B.mood.description, items: [sc('value'), { t: 'var' }], sel: [
-      { k: 'extra', l: 'Além do humor predominante, o que mais esteve presente?', opts: ['Alegria', 'Euforia', 'Irritabilidade', 'Tristeza', 'Ansiedade', 'Vazio', 'Calma'] },
+    { id: 'mood', n: 1, title: B.mood.title, description: B.mood.description,
+      items: [sc('value'), { t: 'var' }, { t: 'multi', k: 'emotions', l: COPY.emotions.question, hint: COPY.emotions.hint, opts: COPY.emotions.list }], sel: [
+      { k: 'extra', l: 'Além do humor predominante, o que mais esteve presente?', opts: ['Alegria', 'Euforia', 'Irritabilidade', 'Tristeza', 'Ansiedade', 'Vazio', 'Calma'], legacy: true },
       { k: 'course', l: 'Como o humor se comportou ao longo do dia?', opts: ['Estável', 'Oscilou várias vezes', 'Piorou ao longo do dia', 'Melhorou ao longo do dia'] }] },
     { id: 'energy', n: 2, title: B.energy.title, description: B.energy.description, items: [sc('energy', 'Energia'), sc('agitation', 'Agitação interna'), ...(complete ? [sc('anxiety', 'Ansiedade')] : []), { t: 'var' }], sel: [
       { k: 'combo', l: 'Como energia e agitação se combinaram?', opts: ['Muita energia sem inquietação', 'Inquietação mesmo cansado', 'As duas altas', 'As duas baixas'] },
@@ -136,6 +139,17 @@ function CheckInInner(): ReactNode {
       const tog = (v: string): void => set(c.id, it.k, sel.includes(v) ? sel.filter((x) => x !== v) : v === 'Nada' ? ['Nada'] : [...sel.filter((x) => x !== 'Nada'), v]);
       return <div className="sc2" key={it.k}><div className="sl">{it.l}</div><div className="chips">{lst.map((o) => <button key={o} className={`chip sm ${sel.includes(o) ? 'sel' : ''}`} aria-pressed={sel.includes(o)} onClick={() => tog(o)}>{o}</button>)}</div></div>;
     }
+    if (it.t === 'multi') {
+      const sel = (b[it.k] as string[] | undefined) ?? [];
+      // Desmarcar a última grava `undefined`: "nenhuma" e "nunca respondeu" ficam iguais, sem lista vazia solta.
+      const tog = (id: string): void => { const next = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]; set(c.id, it.k, next.length ? next : undefined); };
+      return (
+        <div className="sc2" key={it.k}><div className="sl">{it.l}</div>
+          {it.hint && <p className="note" style={{ margin: '0 0 8px' }}>{it.hint}</p>}
+          <div className="chips" role="group" aria-label={it.l}>{it.opts.map(([id, lab]) => <button key={id} className={`chip sm ${sel.includes(id) ? 'sel' : ''}`} aria-pressed={sel.includes(id)} onClick={() => tog(id)}>{lab}</button>)}</div>
+        </div>
+      );
+    }
     if (it.t === 'step') {
       const v = b[it.k] as number | undefined, n = v ?? it.def;
       return <div className="sc2" key={it.k}><div className="sl">{it.l}</div><div className="mstep">
@@ -163,6 +177,7 @@ function CheckInInner(): ReactNode {
 
   const card = (c: Cfg): ReactNode => {
     const isOpen = open === c.id, sum = summary(c), b = blk(c.id);
+    const sels = c.sel.filter((s) => !s.legacy || has(b[s.k]));
     return (
       <section key={c.id} className={`bk ${isOpen ? 'open' : ''}`}>
         <button className="bkh" aria-expanded={isOpen} aria-controls={`${c.id}-b`} onClick={() => setOpen(isOpen ? null : c.id)}>
@@ -173,9 +188,9 @@ function CheckInInner(): ReactNode {
         {isOpen && (
           <div className="bkb" id={`${c.id}-b`}>
             {c.items.map((it, i) => render(c, it, i))}
-            {c.sel.length > 0 && (
+            {sels.length > 0 && (
               <div className="bkdet"><div className="dh">{COPY.checkIn.details}</div>
-                <div className="dgrid">{c.sel.map((s) => (
+                <div className="dgrid">{sels.map((s) => (
                   <label className="sel" key={s.k}><span>{s.l}</span>
                     <select aria-label={s.l} value={(b[s.k] as string | undefined) ?? ''} onChange={(e) => set(c.id, s.k, e.target.value || undefined)}>
                       <option value="">{COPY.checkIn.noDetail}</option>{s.opts.map((o) => <option key={o} value={o}>{o}</option>)}

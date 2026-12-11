@@ -119,6 +119,17 @@ describe('CSV', () => {
     expect(row).toContain('Cafeína|Álcool');
     expect(row?.split(';')).toHaveLength(CSV_HEADER.length);
   });
+  it('emoções numa coluna própria, logo após o humor, com rótulos em português', async () => {
+    await saveBlock('2026-05-03', 'evening', 'mood', { value: 3, emotions: ['sadness', 'irritability'] });
+    await saveBlock('2026-05-04', 'evening', 'mood', { value: 2 });
+    const csv = await text(await exportCsv({ from: '2026-05-03', to: '2026-05-04' }));
+    const [head, com, sem] = csv.replace(/^\uFEFF/, '').split('\r\n');
+    const cols = head!.split(';');
+    expect(cols.indexOf('emocoes')).toBe(cols.indexOf('humor') + 1);
+    expect(com!.split(';')[cols.indexOf('emocoes')]).toBe('Tristeza|Irritabilidade');
+    expect(sem!.split(';')[cols.indexOf('emocoes')]).toBe('');
+  });
+
   it('escapa aspas e ponto e vírgula', async () => {
     await saveBlock('2026-05-02', 'evening', 'routine', { tags: ['a;b', 'c"d'] });
     const csv = await text(await exportCsv({ from: '2026-05-02', to: '2026-05-02' }));
