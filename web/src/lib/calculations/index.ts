@@ -51,10 +51,17 @@ export function isPausedOn(date: LocalDate, pauses: readonly PauseRange[]): bool
   return pauses.some((p) => date >= p.startDate && (p.endDate === undefined || date <= p.endDate));
 }
 
+/**
+ * Valor do dia de uma escala: mediana dos check-ins que responderam (a mesma regra do Acompanhar,
+ * RF-56/57), para Hoje, Histórico, Resumo e Acompanhar mostrarem o mesmo dia do mesmo jeito.
+ */
 const avg = (xs: (number | undefined)[]): number | undefined => {
   const v = xs.filter(defined);
-  return v.length ? mean(v) : undefined;
+  return v.length ? median(v) : undefined;
 };
+const SLOT_ORDER = { morning: 0, midday: 1, evening: 2 } as const;
+/** Sim/não do dia: sim se algum check-in marcou sim; não só se responderam e ninguém marcou sim. */
+const anyYes = (xs: (boolean | undefined)[]): boolean | undefined => (xs.includes(true) ? true : xs.includes(false) ? false : undefined);
 
 /** Monta um DayRecord por dia do intervalo a partir dos registros brutos. */
 export function buildDays(
@@ -66,7 +73,9 @@ export function buildDays(
 ): DayRecord[] {
   const target = timeToMinutes(opts.medTargetTime ?? '08:00') + (opts.medToleranceMin ?? 60);
   return datesInRange(range).map((date): DayRecord => {
-    const a = checkIns.filter((c) => c.date === date).map((c) => c.answers);
+    // Ordem do dia (manhã, meio do dia, noite): a noite de sono é a do primeiro check-in que a respondeu.
+    const a = checkIns.filter((c) => c.date === date)
+      .sort((x, y) => SLOT_ORDER[x.slot] - SLOT_ORDER[y.slot] || x.createdAt.localeCompare(y.createdAt)).map((c) => c.answers);
     const energies: number[] = a.flatMap((x) => (x.energy?.energy !== undefined ? [x.energy.energy] : []));
     const sleep = a.map((x) => x.sleep).find((s) => s?.bedtime && s.wakeTime);
     const routine = a.flatMap((x) => (x.routine ? [x.routine] : []));
@@ -86,8 +95,8 @@ export function buildDays(
       medTaken: med?.medTaken,
       lateMedication: med?.medTaken && med.medTime ? timeToMinutes(med.medTime) > target : undefined,
       lateCaffeine: lastCaf !== undefined ? lastCaf >= LATE_CAFFEINE : undefined,
-      exercised: routine.map((r) => r.exercised).find((x) => x !== undefined),
-      stressor: routine.map((r) => r.stressor).find((x) => x !== undefined),
+      exercised: anyYes(routine.map((r) => r.exercised)),
+      stressor: anyYes(routine.map((r) => r.stressor)),
       episodes: episodes.filter((e) => e.date === date),
     };
     if (energies.length) { day.energyMin = Math.min(...energies); day.energyMax = Math.max(...energies); }

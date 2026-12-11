@@ -96,7 +96,7 @@ export default function HojePage(): ReactNode {
               <div className="card night"><div className="row" style={{ alignItems: 'flex-start' }}>
                 <span className="li" style={{ width: 'auto', padding: 0, minHeight: 0 }}><span className="bub n"><Icon n="moon" s={20} /></span></span>
                 <div><b>Sono da última semana</b><p className="sub" style={{ marginTop: 2 }}>{Math.round(reg.value.bedtimeSdMin) === 0 ? 'Sua hora de dormir foi a mesma todos os dias.' : `Sua hora de dormir variou ±${Math.round(reg.value.bedtimeSdMin)} min.`} Veja se isso coincide com a sua energia.</p>
-                  <Link className="link" style={{ marginTop: 8, display: 'inline-block' }} href="/acompanhar?secao=relacoes&sub=explorar">Explorar padrões</Link></div>
+                  <Link className="link" style={{ marginTop: 8, display: 'inline-block' }} href="/acompanhar?secao=relacoes&sub=explorar">Ver em Relações</Link></div>
               </div></div>
             </>
           )}

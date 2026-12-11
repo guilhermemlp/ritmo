@@ -2,58 +2,74 @@
 
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { EXPOSURES, OUTCOMES, deviations, episodeStats, mean, sleepRegularity, topFindings } from '@/lib/calculations';
-import { addDays, todayLocal, parseLocal } from '@/lib/dates';
+import { coverage, lastDays, type DimKey } from '@/lib/analysis';
+import { episodeSummary, scaleSummary, sleepSummary, yesNoDays, type Count, type Run, type ScaleSummary } from '@/lib/analysis/summary';
+import { sleepRegularity } from '@/lib/calculations';
+import { parseLocal, todayLocal } from '@/lib/dates';
 import { exportCsv } from '@/lib/db';
-import { useDays, useEpisodes, useSettings } from '@/lib/hooks';
+import { useCheckInsRange, useDaysRange, useEpisodesRange, useSettings } from '@/lib/hooks';
 import { useUi } from '@/components/AppShell';
-import { Icon, download, fmtDur, nf } from '@/components/ui';
-import type { DayRecord } from '@/types';
+import { Icon, download, fmtDur } from '@/components/ui';
+import type { Episode, LocalDate } from '@/types';
 
-const lc = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
-const dm = (d: DayRecord): string => { const x = parseLocal(d.date); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}`; };
-const defs = (a: (number | undefined)[]): number[] => a.filter((v): v is number => v !== undefined);
+const dm = (d: LocalDate): string => { const x = parseLocal(d); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}`; };
+const dias = (n: number): string => `${n} ${n === 1 ? 'dia' : 'dias'}`;
+const run = (r: Run | undefined): string => (r ? `${dias(r.days)}${r.days > 1 ? ` (${dm(r.from)} a ${dm(r.to)})` : ` (${dm(r.from)})`}` : 'nenhum dia');
+const list = (xs: Count[], max = 5): string => xs.slice(0, max).map((c) => `${c.label.toLowerCase()} (${c.count})`).join(' · ');
+const URG = ['leve', 'moderada', 'forte', 'muito forte', 'intensa'];
+const OUTCOME: Record<NonNullable<Episode['outcome']>, string> = { completed: 'Concluí como queria', interrupted: 'Interrompi', not_completed: 'Não consegui concluir' };
+const SCALES: [DimKey, string][] = [['mood', 'Humor'], ['energy', 'Energia'], ['agitation', 'Agitação interna'], ['anxiety', 'Intensidade da ansiedade']];
+
+function Scale({ t, s }: { t: string; s: ScaleSummary }): ReactNode {
+  return (
+    <div className="sumrow">
+      <div className="kv"><span>{t}</span><b>{s.days ? `${dias(s.days)} com registro` : 'sem registro'}</b></div>
+      {s.days > 0 && <p>Abaixo do habitual em {dias(s.below)} · no habitual em {s.usual} · acima em {s.above}. Algum registro “muito abaixo” em {dias(s.extremeLow)}; “muito acima” em {dias(s.extremeHigh)}. Maior sequência abaixo do habitual: {run(s.longestBelow)}; acima: {run(s.longestAbove)}.</p>}
+    </div>
+  );
+}
 
 export default function ResumoPage(): ReactNode {
   const router = useRouter();
   const { toast } = useUi();
   const { settings } = useSettings();
-  const all = useDays(60);
-  const allEps = useEpisodes(60);
   const [p, setP] = useState(30);
-  const [sec, setSec] = useState({ m: true, s: true, e: true, q: true });
-  if (!all || !allEps) return <div aria-busy="true" />;
+  const [sec, setSec] = useState({ m: true, s: true, r: true, e: true });
+  const period = lastDays(p, todayLocal());
+  const data = useCheckInsRange(period);
+  const eps = useEpisodesRange(period);
+  const days = useDaysRange(period);
+  if (!data || !eps || !days) return <div aria-busy="true" />;
 
-  const list = all.slice(-p), eps = allEps.filter((e) => e.date >= list[0]!.date);
-  const withData = list.filter((d) => d.energy !== undefined || d.mood !== undefined);
-  const dEn = deviations(all.map((d) => d.energy), { events: all.map((d) => d.stressor) });
-  const st = episodeStats(eps, list), top = topFindings(all)[0];
-  const reg = sleepRegularity(list);
-
-  const p1 = st.status !== 'ok' ? 'Poucos episódios no período para descrever o que vem antes.'
-    : `Os estados mais registrados antes dos episódios foram ${st.value.beforeFrequency.slice(0, 3).map((b) => lc(b.label)).join(', ')}. Sono curto no dia anterior: ${Math.round(st.value.shortSleepPrevShare * 100)}% dos episódios, contra ${Math.round(st.value.shortSleepAllShare * 100)}% de todos os dias.`;
-  const sought = Object.entries(st.status === 'ok' ? st.value.soughtByEnergy : {}).map(([k, v]) => [k, v.low + v.mid + v.high] as const).filter(([k]) => k !== 'Não informado').sort((a, b) => b[1] - a[1]).slice(0, 2);
-  const p2 = st.status !== 'ok' ? 'Poucos episódios para comparar.' : `O que se buscava variou: ${sought.map(([k, v]) => `${lc(k)} (${v})`).join(' e ')} foram as mais frequentes. Veja a relação com o estado do dia em Padrões.`;
-  const p3 = dEn.status !== 'ok' ? 'Ainda há poucos dias para separar o que é sustentado do que é pontual.'
-    : dEn.value.runs.length ? `A energia ficou fora da faixa habitual por ${dEn.value.runs.map((r) => r.end - r.start + 1).join(' e ')} dias seguidos; ${dEn.value.singles.length} oscilações foram isoladas, ${dEn.value.withEvent} ligadas a eventos.`
-      : `Não houve sequência de 4 dias ou mais fora da faixa habitual; ${dEn.value.singles.length} oscilações isoladas.`;
-  const p4 = top ? `A combinação que mais se destacou: ${lc(EXPOSURES[top.exposure].label)} e ${lc(OUTCOMES[top.outcome].label)} (${['no mesmo dia', 'no dia seguinte', 'dois dias depois'][top.lag]}), ${top.effect > 0 ? 'mais' : 'menos'} nos dias com. Coincidência observada, não causa.` : 'Dados insuficientes para comparar.';
+  const { checkIns, pauses } = data;
+  const cov = coverage(checkIns, pauses, period);
+  // Ansiedade só existe no modo completo: entra quando há registro dela.
+  const scales = SCALES.map(([k, t]) => [t, scaleSummary(checkIns, pauses, period, k)] as const).filter(([, s], i) => i < 3 || s.days > 0);
+  const sleep = sleepSummary(checkIns, pauses, period);
+  const reg = sleepRegularity(days);
+  const active = days.filter((d) => !d.paused);
+  const comp = active.filter((d) => d.completion);
+  const med = active.filter((d) => d.medTaken !== undefined);
+  const medTimed = active.filter((d) => d.lateMedication !== undefined);
+  const yn = { exercise: yesNoDays(checkIns, pauses, period, 'exercise'), stressor: yesNoDays(checkIns, pauses, period, 'stressor'), caffeine: yesNoDays(checkIns, pauses, period, 'caffeine') };
+  const ep = episodeSummary(eps, pauses, period, (o) => OUTCOME[o]);
 
   const Sw = ({ k, t }: { k: keyof typeof sec; t: string }): ReactNode => (
     <div className="li"><span className="grow">{t}</span><button className="sw" role="switch" aria-checked={sec[k]} aria-label={t} onClick={() => setSec({ ...sec, [k]: !sec[k] })} /></div>
   );
-  const csv = async (): Promise<void> => { download(await exportCsv({ from: addDays(todayLocal(), -(p - 1)), to: todayLocal() }), `ritmo_${list[0]!.date}_a_${todayLocal()}.csv`); toast('CSV exportado.'); };
+  const csv = async (): Promise<void> => { download(await exportCsv(period), `ritmo_${period.from}_a_${period.to}.csv`); toast('CSV exportado.'); };
+  const of = (y: number, n: number, what: string): string => (n ? `${what} em ${y} de ${dias(n)} com resposta` : `${what}: sem resposta`);
 
   return (
     <>
       <div className="hdr"><div className="row"><button className="ib" aria-label="Voltar" onClick={() => router.push('/hoje')} style={{ marginLeft: -10 }}><Icon n="left" s={24} /></button><div className="eyebrow">Resumo</div></div></div>
       <h1 className="title-lg">Resumo para consulta</h1>
-      <p className="sub" style={{ margin: '8px 0 16px' }}>Gerado no aparelho. Você escolhe o que entra. As notas do Caderno nunca entram.</p>
+      <p className="sub" style={{ margin: '8px 0 16px' }}>Gerado no aparelho. Descreve o que foi registrado, sem conclusões. Você escolhe o que entra. As notas do Caderno nunca entram.</p>
       <div className="sumgrid">
         <div className="cfg">
-          <div className="seg noprint">{[30, 60].map((v) => <button key={v} className={p === v ? 'on' : ''} onClick={() => setP(v)}>Últimos {v} dias</button>)}</div>
+          <div className="seg noprint" role="group" aria-label="Período do resumo">{[30, 60, 90].map((v) => <button key={v} className={p === v ? 'on' : ''} aria-pressed={p === v} onClick={() => setP(v)}>{v} dias</button>)}</div>
           <div className="list noprint" style={{ margin: '14px 0' }}>
-            <Sw k="m" t="Métricas e tendências" /><Sw k="s" t="Sono" /><Sw k="e" t="Episódios (pode ficar de fora)" /><Sw k="q" t="Respostas às 4 perguntas" />
+            <Sw k="m" t="Humor, energia e ativação" /><Sw k="s" t="Sono" /><Sw k="r" t="Rotina e fatores do dia" /><Sw k="e" t="Episódios (pode ficar de fora)" />
           </div>
           <div className="noprint" style={{ marginTop: 16 }}>
             <button className="btn primary" onClick={() => window.print()}><Icon n="download" s={18} /> Gerar PDF</button>
@@ -62,27 +78,40 @@ export default function ResumoPage(): ReactNode {
         </div>
         <div>
           <div className="paper">
-            <h1>Resumo de acompanhamento</h1>
-            <p className="muted" style={{ color: '#566469' }}>{dm(list[0]!)} a {dm(list[list.length - 1]!)} · {withData.length} dias com registro</p>
-            {sec.m && <><h2>Métricas</h2>
-              <div className="kv"><span>Humor médio</span><b>{withData.length ? nf(mean(defs(list.map((d) => d.mood)))) : '—'}/5</b></div>
-              <div className="kv"><span>Energia média</span><b>{withData.length ? nf(mean(defs(list.map((d) => d.energy)))) : '—'}/5</b></div>
-              <div className="kv"><span>Agitação média</span><b>{withData.length ? nf(mean(defs(list.map((d) => d.agitation)))) : '—'}/5</b></div>
-              <div className="kv"><span>Cumpriu o essencial</span><b>{(() => { const c = list.filter((d) => d.completion); return c.length ? `${Math.round((c.filter((d) => d.completion === 'yes').length / c.length) * 100)}%` : '—'; })()}</b></div>
-              {settings.usesMedication && <div className="kv"><span>Medicação no horário</span><b>{(() => { const m = list.filter((d) => d.medTaken !== undefined); return m.length ? `${Math.round((m.filter((d) => !d.lateMedication && d.medTaken).length / m.length) * 100)}%` : '—'; })()}</b></div>}</>}
-            {sec.s && <><h2>Sono</h2>
-              <div className="kv"><span>Duração média</span><b>{defs(list.map((d) => d.sleepHours)).length ? fmtDur(mean(defs(list.map((d) => d.sleepHours)))) : '—'}</b></div>
-              <div className="kv"><span>Variação da hora de dormir</span><b>{reg.status === 'ok' ? `±${Math.round(reg.value.bedtimeSdMin)} min` : '—'}</b></div>
-              <div className="kv"><span>Noites com menos de 6 h 30</span><b>{list.filter((d) => d.shortSleep).length}</b></div></>}
+            <h1>Resumo de registros pessoais</h1>
+            <p className="muted" style={{ color: '#566469' }}>{dm(period.from)} a {dm(period.to)} · {dias(cov.withRecord)} com registro de {dias(cov.days - cov.paused)}{cov.paused ? ` (${dias(cov.paused)} de folga, fora da contagem)` : ''}</p>
+            {cov.withRecord === 0 && <p>Nenhum registro no período.</p>}
+
+            {sec.m && cov.withRecord > 0 && <><h2>Humor, energia e ativação</h2>
+              <p className="sm">Cada dia vale a mediana dos check-ins daquele dia. A escala é relativa ao habitual da própria pessoa: não é nota, e acima não é melhor nem pior.</p>
+              {scales.map(([t, s]) => <Scale key={t} t={t} s={s} />)}</>}
+
+            {sec.s && cov.withRecord > 0 && <><h2>Sono</h2>
+              <div className="kv"><span>Noites com horário de dormir e acordar</span><b>{sleep.nights}</b></div>
+              {sleep.nights > 0 && <>
+                <div className="kv"><span>Duração (mediana; menor e maior)</span><b>{fmtDur(sleep.medianHours!)} · {fmtDur(sleep.minHours!)} a {fmtDur(sleep.maxHours!)}</b></div>
+                <div className="kv"><span>Noites com menos de 6 h 30</span><b>{sleep.short} de {sleep.nights}</b></div>
+                <div className="kv"><span>Variação da hora de dormir (desvio-padrão)</span><b>{reg.status === 'ok' ? `±${Math.round(reg.value.bedtimeSdMin)} min` : 'poucas noites'}</b></div>
+              </>}
+              {sleep.restDays > 0 && <p>Descanso ao acordar (1 = exausto, 5 = muito descansado; escala absoluta): 1–2 em {dias(sleep.restLow)} · 3 em {sleep.restMid} · 4–5 em {sleep.restHigh}, de {dias(sleep.restDays)} com resposta.</p>}</>}
+
+            {sec.r && cov.withRecord > 0 && <><h2>Rotina e fatores do dia</h2>
+              <p className="sm">Um dia conta como “sim” se algum check-in daquele dia marcou sim.</p>
+              <div className="kv"><span>Cumpriu o essencial</span><b>{comp.length ? `sim ${comp.filter((d) => d.completion === 'yes').length} · em parte ${comp.filter((d) => d.completion === 'partial').length} · não ${comp.filter((d) => d.completion === 'no').length}` : 'sem resposta'}</b></div>
+              {settings.usesMedication && <div className="kv"><span>Medicação como planejado</span><b>{med.length ? `${med.filter((d) => d.medTaken).length} de ${dias(med.length)}` : 'sem resposta'}</b></div>}
+              {settings.usesMedication && medTimed.length > 0 && <div className="kv"><span>Tomada mais de 1 h depois do lembrete da manhã</span><b>{medTimed.filter((d) => d.lateMedication).length} de {dias(medTimed.length)}</b></div>}
+              <p>{of(yn.stressor.yes, yn.stressor.answered, 'Evento estressante')}. {of(yn.caffeine.yes, yn.caffeine.answered, 'Cafeína')}. {of(yn.exercise.yes, yn.exercise.answered, 'Exercício')}.</p></>}
+
             {sec.e && <><h2>Episódios</h2>
-              <div className="kv"><span>Total no período</span><b>{eps.length}</b></div>
-              <div className="kv"><span>Urgência média</span><b>{eps.length ? `${nf(mean(eps.map((e) => e.urgency)))}/5` : '—'}</b></div></>}
-            {sec.q && <><h2>Perguntas</h2>
-              <p className="q">1. O que vem antes dos episódios mais intensos?</p><p>{sec.e ? p1 : 'Seção de episódios omitida.'}</p>
-              <p className="q">2. A função do episódio muda com o estado?</p><p>{sec.e ? p2 : 'Seção de episódios omitida.'}</p>
-              <p className="q">3. O que é sustentado e o que é pontual?</p><p>{p3}</p>
-              <p className="q">4. Como sono, cafeína, exercício e estresse se relacionam com energia e ansiedade?</p><p>{p4}</p></>}
-            <div className="ft">Gerado no aparelho, sem envio a terceiros. Descrição de registros pessoais, não é diagnóstico nem recomendação de tratamento.</div>
+              <div className="kv"><span>Total no período</span><b>{ep.total}{ep.total ? ` em ${dias(ep.days)}` : ''}</b></div>
+              {ep.total > 0 && <>
+                <p>Urgência: {ep.urgency.map((n, i) => `${URG[i]} ${n}`).join(' · ')}.</p>
+                <p>Como estava antes (pode marcar mais de um): {ep.beforeAnswered ? `${list(ep.before)}, em ${ep.beforeAnswered} de ${ep.total} episódios com resposta.` : 'sem resposta.'}</p>
+                <p>O que buscava: {ep.soughtAnswered ? `${list(ep.sought)}, em ${ep.soughtAnswered} de ${ep.total}.` : 'sem resposta.'}</p>
+                <p>Como terminou: {ep.outcomeAnswered ? `${list(ep.outcome)}, em ${ep.outcomeAnswered} de ${ep.total}.` : 'sem resposta.'}</p>
+              </>}</>}
+
+            <div className="ft">Gerado no aparelho, sem envio a terceiros. Descrição de registros pessoais: não é diagnóstico nem recomendação de tratamento. Associações entre medidas não entram neste resumo; são exploratórias e ficam em Acompanhar → Relações, com o número de dias, o método e as limitações.</div>
           </div>
         </div>
       </div>
