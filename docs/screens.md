@@ -18,14 +18,14 @@ Web:     barra lateral   Registrar episódio · Fazer check-in │ Hoje · Tend�
 HOJE ─┬─► Check-in (blocos) ─► Conclusão ─┬─► Escrever uma nota ─► CADERNO
       ├─► Episódio (folha) ─► Ferramentas do momento (respirar · deixar passar 10 min · minha lista · contato) ─► Escrever sobre isso ─► CADERNO
       ├─► Tendências · Padrões (Episódios | Explorar) · Histórico (Dias | Caderno) ─► Dia
-      ├─► Resumo para consulta (PDF) · Ajustes · Pausa · Bloqueio (PIN)
+      ├─► Resumo para consulta (PDF) · Ajustes · Pausa
 ```
 
 ## 3. Inventário de telas
 
 | Tela | Conteúdo | Requisitos |
 |---|---|---|
-| Introdução (4) · Privacidade · Ajuste inicial | Psicoeducação curta; dados só no aparelho; modo Essencial/Completo, medicação, PIN, modo discreto | RF-01–03, RF-43/44 |
+| Introdução (4) · Privacidade · Ajuste inicial | Psicoeducação curta; dados só no aparelho; modo Essencial/Completo, medicação, modo discreto | RF-01–03, RF-43/44 |
 | **Hoje** | Saudação, anel de 24 h, próximo check-in (rascunho/concluído/pausa), humor-energia-agitação com minigráfico, "para observar", cartão do Caderno, atalhos | RF-14 |
 | **Check-in em blocos** | "Como está sendo seu dia?"; 5 blocos padrão + opcionais; rodapé fixo com progresso e **Salvar** | RF-45–49 |
 | Conclusão | Tempo gasto, pico e vale do dia, "Escrever uma nota" | RF-11, RF-36 |
@@ -36,8 +36,8 @@ HOJE ─┬─► Check-in (blocos) ─► Conclusão ─┬─► Escrever uma 
 | **Histórico** | Calendário (energia/humor/agitação) e lista com filtros; **Dia** com detalhe e notas | RF-19 |
 | **Caderno** | Lista (busca, tags, fixadas) + editor (autosave, humor, tags, sugestões). Em web: dois painéis | RF-50 |
 | **Resumo para consulta** | Período e seções escolhidos; folha pronta para PDF; CSV | RF-41 |
-| Ajustes | Modo de registro e estilo, blocos, lembretes, fatores, minha lista, contato, PIN/discreto, dados e backup, aparência, instalar, ajuda | RF-23–28 |
-| Pausa · Bloqueio · Ajuda | Pausa acolhedora; teclado de PIN; CVV 188 | RF-12/13, RF-26, RF-43 |
+| Ajustes | Modo de registro e estilo, blocos, lembretes, fatores, minha lista, contato, modo discreto, dados e backup, aparência, instalar, ajuda | RF-23–28 |
+| Pausa · Ajuda | Pausa acolhedora; CVV 188 | RF-12/13, RF-26 |
 
 ## 4. Check-in em blocos (RF-45–49)
 

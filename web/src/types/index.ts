@@ -54,7 +54,7 @@ export interface Settings {
   usesMedication: boolean;
   reminders: Record<Slot, { enabled: boolean; time: TimeOfDay }>;
   theme: 'system' | 'light' | 'dark'; fontScale: 1 | 1.1 | 1.2; motion: boolean;
-  privacy: { pinHash?: string; discreet: boolean; autoLockMin: 0 | 1 | 5 };
+  privacy: { discreet: boolean };
   coping: string[]; support?: { name: string; phone: string };
   showEpisodeInterval: boolean;
 }

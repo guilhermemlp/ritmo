@@ -30,6 +30,18 @@ export function mergeCheckIn(keep: CheckIn, other: CheckIn): CheckIn {
   };
 }
 
+/** JSON com as chaves em ordem fixa: o `jsonb` do Postgres devolve as chaves em outra ordem. */
+const canonical = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(canonical);
+  if (!v || typeof v !== 'object') return v;
+  return Object.fromEntries(Object.keys(v).sort().map((k) => [k, canonical((v as Record<string, unknown>)[k])]));
+};
+
+/** Mesmo conteúdo, qualquer que seja a ordem das chaves. */
+export function sameRecord(a: unknown, b: unknown): boolean {
+  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+}
+
 /** Escolhe o registro que fica quando dois check-ins distintos ocupam o mesmo (data, slot). */
 export function pickSameSlotWinner(a: CheckIn, b: CheckIn): { keep: CheckIn; drop: CheckIn } {
   const sorted = [a, b].sort((x, y) => x.createdAt.localeCompare(y.createdAt) || x.id.localeCompare(y.id));
@@ -41,20 +53,7 @@ export function lwwWinner<T extends { updatedAt?: string }>(local: T, remote: T)
   return newerFirst(local.updatedAt, remote.updatedAt) >= 0 ? 'remote' : 'local';
 }
 
-/** Configurações: o remoto vence, exceto o que é só deste aparelho (PIN, onboarding, versão do esquema). */
+/** Configurações: o remoto vence, exceto o que é só deste aparelho (onboarding, versão do esquema). */
 export function mergeSettings(local: Settings, remote: Settings): Settings {
-  return {
-    ...remote,
-    id: 'singleton',
-    schemaVersion: local.schemaVersion,
-    onboardingDone: local.onboardingDone,
-    privacy: { ...remote.privacy, ...(local.privacy.pinHash ? { pinHash: local.privacy.pinHash } : {}) },
-  };
-}
-
-/** Versão que sai do aparelho: nunca leva o hash do PIN. */
-export function settingsPayload(s: Settings): Omit<Settings, 'privacy'> & { privacy: Omit<Settings['privacy'], 'pinHash'> } {
-  const privacy = { ...s.privacy };
-  delete privacy.pinHash;
-  return { ...s, privacy };
+  return { ...remote, id: 'singleton', schemaVersion: local.schemaVersion, onboardingDone: local.onboardingDone };
 }

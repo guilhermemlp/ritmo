@@ -30,6 +30,12 @@ export async function cloudTransport(): Promise<SyncTransport | null> {
     await db().syncMeta.update('config', { lastError: 'Sua sessão terminou. Entre de novo em Ajustes → Conta.' });
     return null;
   }
+  // Sessão de outra conta (ex.: alguém entrou com outro e-mail): não mistura os registros.
+  const cfg = await db().syncMeta.get('config');
+  if (cfg?.userId && cfg.userId !== data.session.user.id) {
+    await db().syncMeta.update('config', { lastError: 'Entre com a conta ligada a este aparelho em Ajustes → Conta.' });
+    return null;
+  }
   return supabaseTransport(client, data.session.user.id);
 }
 

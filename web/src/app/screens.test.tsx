@@ -83,7 +83,7 @@ describe('/onboarding', () => {
 describe('/onboarding — fluxo completo', () => {
   const abrir = (): void => { route.path = '/onboarding'; renderInShell(<OnboardingPage />); };
 
-  it('percorre as 4 introduções, aceita a privacidade e conclui com PIN e modo completo', async () => {
+  it('percorre as 4 introduções, aceita a privacidade e conclui com o modo completo', async () => {
     abrir();
     for (const t of ['Um minuto por dia', 'Veja seu próprio ritmo', 'Os momentos difíceis também contam', 'Tudo fica com você']) {
       expect(await screen.findByRole('heading', { name: t })).toBeInTheDocument();
@@ -92,16 +92,20 @@ describe('/onboarding — fluxo completo', () => {
     expect(await screen.findByRole('heading', { name: 'Seus dados, só seus' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Entendi e concordo' }));
     await userEvent.click(await screen.findByRole('button', { name: /Completo/ }));
-    await userEvent.type(screen.getByRole('textbox'), '2468');
     await userEvent.click(screen.getByRole('button', { name: /Ir para o/ }));
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/hoje'));
     const s = await getSettings();
     expect(s.onboardingDone).toBe(true);
     expect(s.mode).toBe('complete');
     expect(s.consentAt).toBeTruthy();
-    expect(s.privacy.pinHash).toBeTruthy();
-    expect(s.privacy.pinHash).not.toContain('2468');
-    expect(sessionStorage.getItem('ritmo-unlocked')).toBe('1');
+    expect(screen.queryByLabelText(/PIN/)).toBeNull();
+  });
+
+  it('volta da conta nova direto na privacidade', async () => {
+    window.history.pushState({}, '', '/onboarding?etapa=privacidade');
+    abrir();
+    expect(await screen.findByRole('heading', { name: 'Seus dados, só seus' })).toBeInTheDocument();
+    window.history.pushState({}, '', '/');
   });
 
   it('"Pular" vai direto à privacidade, que não dá para pular', async () => {

@@ -37,20 +37,29 @@ const RECORD_TABLES: [keyof RitmoDB & string, RecordType][] = [
   ['factors', 'factor'], ['pauses', 'pause'], ['settings', 'settings'],
 ];
 
-/** Verdadeiro enquanto mudanças vindas do servidor estão sendo gravadas (evita eco). */
-let applyingRemote = false;
+/**
+ * Transações que gravam o que veio da conta (ou uma restauração): suas mudanças não entram na fila.
+ * Marca a transação, e não uma variável global, para que uma gravação da pessoa feita ao mesmo tempo
+ * continue sendo enviada.
+ */
+const quietTx = new WeakSet<object>();
+type TxLike = { on: (ev: 'complete', fn: () => void) => unknown; parent?: TxLike | null };
+const isQuiet = (trans: TxLike): boolean => {
+  for (let t: TxLike | null | undefined = trans; t; t = t.parent) if (quietTx.has(t)) return true;
+  return false;
+};
 
 /** Marca um registro como pendente de envio (usado na resolução de conflitos do sync). */
 export async function markOutbox(key: string): Promise<void> {
   await db().outbox.put({ key, queuedAt: new Date().toISOString() });
 }
-export async function withRemoteApply<T>(fn: () => Promise<T>): Promise<T> {
-  applyingRemote = true;
-  try {
-    return await fn();
-  } finally {
-    applyingRemote = false;
-  }
+/** Grava o que veio da conta numa transação própria, sem devolver essas mudanças para a fila. */
+export function withRemoteApply<T>(fn: () => Promise<T>): Promise<T> {
+  const d = db();
+  return d.transaction('rw', [d.checkIns, d.episodes, d.notes, d.factors, d.pauses, d.settings, d.outbox], (tx) => {
+    quietTx.add(tx);
+    return fn();
+  });
 }
 
 export class RitmoDB extends Dexie {
@@ -86,8 +95,8 @@ export class RitmoDB extends Dexie {
   }
 
   /** Depois que a gravação local conclui, registra a chave na fila se o sync estiver ligado. */
-  private queueOnComplete(trans: { on: (ev: 'complete', fn: () => void) => unknown }, key: string): void {
-    if (applyingRemote) return;
+  private queueOnComplete(trans: TxLike, key: string): void {
+    if (isQuiet(trans)) return;
     trans.on('complete', () => {
       void this.syncMeta.get('config').then(async (cfg) => {
         if (!cfg?.enabled) return;
@@ -118,7 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   usesMedication: true,
   reminders: { morning: { enabled: true, time: '08:00' }, midday: { enabled: false, time: '14:00' }, evening: { enabled: true, time: '21:00' } },
   theme: 'system', fontScale: 1, motion: true,
-  privacy: { discreet: false, autoLockMin: 1 },
+  privacy: { discreet: false },
   coping: [], showEpisodeInterval: false,
 };
 
@@ -286,7 +295,10 @@ export async function restoreBackup(text: string): Promise<RestoreReport> {
   if (!parsed.success) throw new RitmoError('BACKUP_INVALID', 'O backup está incompleto ou danificado. Nada foi alterado.');
   const b = parsed.data;
   const d = db();
-  await d.transaction('rw', [d.checkIns, d.episodes, d.notes, d.factors, d.pauses, d.settings], async () => {
+  // Com a conta ligada, restaurar não apaga nada nela: o que foi restaurado sobe, e o resto
+  // da conta volta para o aparelho na próxima rodada (cursor zerado).
+  await d.transaction('rw', [d.checkIns, d.episodes, d.notes, d.factors, d.pauses, d.settings, d.outbox, d.syncMeta], async (tx) => {
+    quietTx.add(tx);
     await Promise.all([d.checkIns.clear(), d.episodes.clear(), d.notes.clear(), d.factors.clear(), d.pauses.clear(), d.settings.clear()]);
     await d.checkIns.bulkPut(b.checkIns as unknown as CheckIn[]);
     await d.episodes.bulkPut(b.episodes as Episode[]);
@@ -294,6 +306,15 @@ export async function restoreBackup(text: string): Promise<RestoreReport> {
     await d.factors.bulkPut(b.factors);
     await d.pauses.bulkPut(b.pauses);
     await d.settings.put({ ...DEFAULT_SETTINGS, ...(b.settings as unknown as Settings), id: 'singleton' });
+    if ((await d.syncMeta.get('config'))?.enabled) {
+      const queuedAt = now();
+      const keys = [
+        ...b.checkIns.map((r) => `checkIn:${r.id}`), ...b.episodes.map((r) => `episode:${r.id}`), ...b.notes.map((r) => `note:${r.id}`),
+        ...b.factors.map((r) => `factor:${r.id}`), ...b.pauses.map((r) => `pause:${r.id}`), 'settings:singleton',
+      ];
+      await d.outbox.bulkPut(keys.map((key) => ({ key, queuedAt })));
+      await d.syncMeta.update('config', { cursor: undefined });
+    }
   });
   return { checkIns: b.checkIns.length, episodes: b.episodes.length, notes: b.notes.length, factors: b.factors.length, pauses: b.pauses.length };
 }

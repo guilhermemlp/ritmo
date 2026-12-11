@@ -58,7 +58,6 @@ export default function HojePage(): ReactNode {
       <div className="hdr">
         <div className="brand"><i />{COPY.app.name}</div>
         <div className="gl">
-          <Link className="ib" href="/bloqueio" aria-label="Bloquear agora" onClick={() => sessionStorage.removeItem('ritmo-unlocked')}><Icon n="lock" s={21} /></Link>
           <Link className="ib" href="/ajustes" aria-label="Ajustes"><Icon n="sliders" s={21} /></Link>
         </div>
       </div>

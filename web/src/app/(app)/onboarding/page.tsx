@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useUi } from '@/components/AppShell';
 import { Dial, Icon } from '@/components/ui';
 import { COPY } from '@/lib/copy/pt-BR';
 import { updateSettings } from '@/lib/db';
-import { hashPin } from '@/lib/pin';
 import { loadSampleData } from '@/lib/sample';
 import { cloudConfigured } from '@/lib/sync/account';
+import { useSyncStatus } from '@/lib/sync/useSync';
 
 const CARDS = [
   { t: 'Um minuto por dia', d: 'Registros curtos, de um toque. Sem textos longos e sem cobrança.' },
@@ -42,19 +42,20 @@ export default function OnboardingPage(): ReactNode {
   const [step, setStep] = useState(0); // 0-3 introdução · 4 privacidade · 5 ajuste
   const [mode, setMode] = useState<'essential' | 'complete'>('essential');
   const [med, setMed] = useState(true);
-  const [pin, setPin] = useState('');
   const [discreet, setDiscreet] = useState(false);
   const [sample, setSample] = useState(false);
   const [busy, setBusy] = useState(false);
+  const accountOn = !!useSyncStatus().config?.enabled;
+  // Volta da entrada na conta (conta nova): segue da privacidade.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('etapa') === 'privacidade') setStep(4); }, []);
 
   const finish = async (): Promise<void> => {
     setBusy(true);
-    if (sample) await loadSampleData();
+    if (sample && !accountOn) await loadSampleData();
     await updateSettings({
       onboardingDone: true, consentAt: new Date().toISOString(), mode, usesMedication: med,
-      privacy: { discreet, autoLockMin: 1, ...(/^\d{4}$/.test(pin) ? { pinHash: await hashPin(pin) } : {}) },
+      privacy: { discreet },
     });
-    sessionStorage.setItem('ritmo-unlocked', '1');
     router.replace('/hoje');
   };
   const sw = (on: boolean, set: (v: boolean) => void, label: string): ReactNode => (
@@ -74,7 +75,7 @@ export default function OnboardingPage(): ReactNode {
         <h1 className="title-lg" style={{ textWrap: 'balance' }}>{c.t}</h1>
         <p className="sub" style={{ margin: '12px 0 24px' }}>{d}</p>
         <button className="btn primary" onClick={() => setStep(step + 1)}>{step < 3 ? 'Continuar' : 'Começar'}</button>
-        {cloudConfigured() && <Link className="btn" href="/ajustes/conta" style={{ marginTop: 8 }}>Já tenho conta: entrar</Link>}
+        {cloudConfigured() && !accountOn && <Link className="btn" href="/ajustes/conta" style={{ marginTop: 8 }}>Já tenho conta: entrar</Link>}
       </div>
     );
   }
@@ -84,7 +85,10 @@ export default function OnboardingPage(): ReactNode {
       <div className="hdr"><button className="ib" aria-label="Voltar" onClick={() => setStep(3)} style={{ marginLeft: -10 }}><Icon n="left" s={24} /></button></div>
       <h1 className="title-lg">Seus dados, só seus</h1>
       <div style={{ margin: '12px 0 18px' }}>
-        {[['smartphone', 'Ficam no aparelho', 'Nada é enviado para a internet.'], ['eyeoff', 'Sem conta, sem rastreadores', 'Nenhum terceiro recebe suas respostas.'], ['download', 'Você decide', 'Exporte, compartilhe com seu profissional ou apague quando quiser.']].map(([i, t, d]) => (
+        {(cloudConfigured()
+          ? [['smartphone', 'Ficam no aparelho', 'Sem conta, nada sai daqui.'], ['cloud', 'Conta opcional', 'Se você criar uma, seus registros ficam guardados nela, protegidos por e-mail e senha, só para você.'], ['eyeoff', 'Sem rastreadores', 'Nenhum terceiro recebe suas respostas.'], ['download', 'Você decide', 'Exporte, compartilhe com seu profissional ou apague quando quiser.']]
+          : [['smartphone', 'Ficam no aparelho', 'Nada é enviado para a internet.'], ['eyeoff', 'Sem conta, sem rastreadores', 'Nenhum terceiro recebe suas respostas.'], ['download', 'Você decide', 'Exporte, compartilhe com seu profissional ou apague quando quiser.']]
+        ).map(([i, t, d]) => (
           <div key={t} className="row" style={{ alignItems: 'flex-start', padding: '14px 0', borderBottom: '1px solid var(--line)' }}>
             <span className="li" style={{ padding: 0, minHeight: 0, width: 'auto', border: 0 }}><span className="bub"><Icon n={i!} s={20} /></span></span><div><b>{t}</b><div className="sub">{d}</div></div>
           </div>
@@ -112,12 +116,12 @@ export default function OnboardingPage(): ReactNode {
       <div className="list">
         {sw(med, setMed, 'Uso medicação')}
         {sw(discreet, setDiscreet, 'Modo discreto (nome e avisos neutros)')}
-        <div className="li"><span className="grow">PIN de 4 dígitos<small>Opcional, para proteger o app</small></span>
-          <input style={{ width: 110, height: 44, textAlign: 'center', letterSpacing: 6, borderRadius: 14, border: '1px solid var(--line2)', background: 'var(--surface)', color: 'var(--ink)' }} inputMode="numeric" maxLength={4} placeholder="••••" aria-label="PIN de 4 dígitos" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></div>
       </div>
+      {!accountOn && (<>
       <div className="sec"><h2>Para explorar</h2></div>
       <div className="list">{sw(sample, setSample, 'Começar com dados de exemplo')}</div>
       <p className="note" style={{ marginTop: 8 }}>Dados 100% fictícios, só para ver as telas de análise. Dá para apagar em Ajustes → Dados.</p>
+      </>)}
       <div style={{ height: 22 }} />
       <button className="btn primary" disabled={busy} onClick={() => void finish()}>{busy ? 'Preparando…' : `Ir para o ${brand}`}</button>
     </>

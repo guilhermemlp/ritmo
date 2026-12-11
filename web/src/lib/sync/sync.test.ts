@@ -1,8 +1,9 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import {
-  RitmoDB, addEpisode, addFactor, db, getSettings, listCheckIns, listEpisodes, listNotes, removeEpisode, saveBlock, updateEpisode,
-  updateSettings, upsertNote, setDb, wipeAll, DEFAULT_SETTINGS,
+  RitmoDB, addEpisode, addFactor, createBackup, db, getSettings, listCheckIns, listEpisodes, listNotes, removeEpisode, restoreBackup,
+  saveBlock, updateEpisode, updateSettings, upsertNote, setDb, wipeAll, withRemoteApply, DEFAULT_SETTINGS,
 } from '@/lib/db';
 import { seedDefaults } from '@/lib/sample';
 import type { CheckIn, Settings } from '@/types';
@@ -41,13 +42,12 @@ describe('regras de merge', () => {
     expect(pickSameSlotWinner(later, base).keep.id).toBe('c1');
   });
 
-  it('configurações: o remoto vence, mas PIN e onboarding ficam locais', () => {
-    const local: Settings = { ...DEFAULT_SETTINGS, onboardingDone: true, privacy: { discreet: false, autoLockMin: 1, pinHash: 'h' } };
+  it('configurações: o remoto vence, mas o onboarding fica local', () => {
+    const local: Settings = { ...DEFAULT_SETTINGS, onboardingDone: true };
     const remote: Settings = { ...DEFAULT_SETTINGS, mode: 'complete', onboardingDone: false };
     const m = mergeSettings(local, remote);
     expect(m.mode).toBe('complete');
     expect(m.onboardingDone).toBe(true);
-    expect(m.privacy.pinHash).toBe('h');
   });
 });
 
@@ -137,13 +137,6 @@ describe('conta em dois aparelhos', () => {
     expect((await getSettings()).mode).toBe('complete');
   });
 
-  it('o PIN nunca vai para a conta', async () => {
-    const conta = memoryTransport();
-    const A = device(); setDb(A);
-    await updateSettings({ privacy: { discreet: false, autoLockMin: 1, pinHash: 'hash-secreto' } });
-    await connectAccount(USER, undefined, conta);
-    expect(JSON.stringify([...conta.rows.values()])).not.toContain('hash-secreto');
-  });
 });
 
 describe('conta: entrar, sair e falhas', () => {
@@ -199,5 +192,62 @@ describe('conta: entrar, sair e falhas', () => {
     expect((await db().syncMeta.get('config'))?.enabled).toBeFalsy();
     expect(await db().outbox.count()).toBe(0);
     expect(conta.rows.size).toBe(before);
+  });
+});
+
+/** Como o `jsonb` do Postgres: não guarda a ordem das chaves (ordena por tamanho, depois alfabética). */
+const jsonbOrder = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(jsonbOrder);
+  if (!v || typeof v !== 'object') return v;
+  const keys = Object.keys(v).sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
+  return Object.fromEntries(keys.map((k) => [k, jsonbOrder((v as Record<string, unknown>)[k])]));
+};
+const jsonbTransport = (): SyncTransport => {
+  const inner = memoryTransport();
+  return { upsert: (rows) => inner.upsert(rows), fetchSince: async (c) => (await inner.fetchSince(c)).map((r) => ({ ...r, data: jsonbOrder(r.data) })) };
+};
+
+describe('regressões', () => {
+  it('o eco de um check-in vindo da conta (chaves em outra ordem) não volta para a fila', async () => {
+    const conta = jsonbTransport();
+    const A = device(); setDb(A);
+    await saveBlock('2026-03-12', 'morning', 'mood', { value: 3 });
+    await saveBlock('2026-03-12', 'morning', 'sleep', { rest: 4 });
+    await connectAccount(USER, undefined, conta);
+    await syncNow(conta);
+    const report = await syncNow(conta);
+    expect(report.pushed).toBe(0);
+    expect(await db().outbox.count()).toBe(0);
+  });
+
+  it('uma alteração local feita enquanto chega algo da conta ainda entra na fila', async () => {
+    const conta = memoryTransport();
+    const A = device(); setDb(A);
+    await connectAccount(USER, undefined, conta);
+    let local: Promise<unknown> | undefined;
+    await withRemoteApply(async () => {
+      local = Dexie.ignoreTransaction(() => upsertNote({ id: 'nota-local', text: 'escrita durante o recebimento' }));
+      for (let i = 0; i < 5; i++) await db().checkIns.count();
+    });
+    await local;
+    await settle();
+    expect(await db().outbox.get('note:nota-local')).toBeTruthy();
+  });
+
+  it('restaurar um backup com a conta ligada não apaga nada na conta', async () => {
+    const conta = memoryTransport();
+    const A = device(); setDb(A);
+    await upsertNote({ id: 'antiga', text: 'antes do backup' });
+    const backup = await (await createBackup()).text();
+    await connectAccount(USER, undefined, conta);
+    await upsertNote({ id: 'nova', text: 'depois do backup' }); await settle();
+    await syncNow(conta);
+    await upsertNote({ id: 'ultima', text: 'sincronizada depois' }); await settle(); // o cursor passa de `nova`
+    await syncNow(conta); await syncNow(conta);
+
+    await restoreBackup(backup); await settle();
+    await syncNow(conta);
+    expect(conta.rows.get('note|nova')?.deleted).toBe(false);
+    expect((await listNotes()).map((x) => x.id).sort()).toEqual(['antiga', 'nova', 'ultima']);
   });
 });

@@ -5,6 +5,7 @@
  */
 import { addDays, minutesToTime, todayLocal } from '@/lib/dates';
 import { DEFAULT_SETTINGS, db, wipeAll } from '@/lib/db';
+import { cloudConfigured, signOut } from '@/lib/sync/account';
 import type { CheckIn, Episode, Factor, Note, Rel5, Scale5 } from '@/types';
 
 export const DEFAULT_FACTORS: Omit<Factor, 'id'>[] = [
@@ -28,6 +29,9 @@ const cl = (v: number): Rel5 => Math.max(1, Math.min(5, Math.round(v))) as Rel5;
 const hm = (h: number): string => minutesToTime(Math.round(h * 60));
 
 export async function loadSampleData(days = 60): Promise<void> {
+  // Proteção final: as telas não oferecem dados de exemplo com a conta ligada; se sobrar uma
+  // sessão aberta, sai dela para os dados fictícios nunca subirem para a conta real.
+  if (cloudConfigured()) await signOut().catch(() => undefined);
   await wipeAll();
   const rng = mulberry(11);
   const nrm = (): number => { let u = 0; for (let i = 0; i < 4; i++) u += rng(); return (u - 2) / 0.58; };

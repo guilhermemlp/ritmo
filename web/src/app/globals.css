@@ -283,14 +283,7 @@ textarea{width:100%;min-height:76px;border-radius:18px;border:1px solid var(--li
 .dayrow{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line);width:100%}
 .mini{display:flex;gap:4px;align-items:flex-end;height:26px}.mini i{width:6px;border-radius:3px;background:var(--accent)}
 
-/* ---------- bloqueio, prévia de notificação ---------- */
-.lock{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center}
-.dots{display:flex;gap:16px}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink2);transition:all .2s var(--spring)}.dots i.on{background:var(--ink);transform:scale(1.15)}
-.pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px}
-.pad button{width:72px;height:72px;border-radius:50%;background:var(--surface);border:1px solid var(--line);font:500 1.6rem var(--serif);display:grid;place-items:center;transition:transform .2s var(--spring)}
-.pad button:active{transform:scale(.88);background:var(--accent-soft)}
-.pad .nb{background:transparent;border-color:transparent}
-.shake{animation:shake .4s}@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+/* ---------- prévia de notificação ---------- */
 .notif{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:20px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
 .notif .ap{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:#fff;flex:none}
 .hero-art{display:grid;place-items:center;margin:6px 0 18px}

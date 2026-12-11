@@ -48,9 +48,14 @@ export function AccountPanel(): ReactNode {
     const transport = await cloudTransport();
     if (!user || !transport) return;
     const { hadCloudData } = await connectAccount(user.id, user.email, transport);
-    if (hadCloudData && !(await getSettings()).onboardingDone) {
+    if ((await getSettings()).onboardingDone) return;
+    if (hadCloudData) {
+      // A conta já tem registros (e o consentimento dado no outro aparelho): direto para o app.
       await updateSettings({ onboardingDone: true });
       router.replace('/hoje');
+    } else {
+      // Conta nova: termina o primeiro uso (privacidade e preferências).
+      router.replace('/onboarding?etapa=privacidade');
     }
   };
 

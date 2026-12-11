@@ -132,7 +132,7 @@ Origem de cada item entre colchetes: [Daylio] [Bearable] [eMoods/Moody] [DBT] [S
 - **RF-42 [MVP]** "Intervalo entre episódios" (D10): opcional, desligado por padrão, nunca como contagem de sucesso/fracasso.
 
 **Privacidade**
-- **RF-43 [MVP]** PIN/biometria (WebAuthn quando disponível) com bloqueio automático. [Craving Toolkit]
+- ~~**RF-43** PIN/biometria com bloqueio automático~~ → removido em 2026-12-11: o acesso aos dados é protegido pela conta (e-mail e senha). [Craving Toolkit]
 - **RF-44 [MVP]** Modo discreto: nome e ícone genéricos, notificações com texto neutro, sem prévia de conteúdo na tela de apps recentes quando possível. Sem conta nem login no MVP. [Craving Toolkit]
 
 ### 3.7c Check-in em blocos, Caderno e versão web (v3)

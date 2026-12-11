@@ -15,7 +15,7 @@
 | Tipo (`record_type`) | Conteúdo |
 |---|---|
 | `checkIn`, `episode`, `note`, `factor`, `pause` | O registro inteiro, em JSON |
-| `settings` | Os ajustes, **sem** `privacy.pinHash` (o PIN nunca sai do aparelho) |
+| `settings` | Os ajustes |
 
 ## 3. Banco (`web/supabase/schema.sql`)
 
@@ -32,7 +32,7 @@ Tabela `public.records`: `user_id` (dono, `auth.uid()`), `record_type`, `record_
 | Check-in | Campo a campo, o mais recente vence. Mesmo (data, período) em dois aparelhos vira um só, com os blocos de ambos. |
 | Notas | O `updatedAt` mais recente vence (empate: o da conta). |
 | Episódios, fatores, pausas | O da conta substitui o local, **salvo** se houver alteração local ainda não enviada. |
-| Ajustes | Os da conta valem; PIN, onboarding e versão do esquema ficam locais. |
+| Ajustes | Os da conta valem; onboarding e versão do esquema ficam locais. |
 | Exclusão vinda da conta | Apaga no aparelho, salvo se houver alteração local pendente ou se a edição local for posterior. |
 
 ## 5. Uso no app
@@ -53,6 +53,6 @@ Tabela `public.records`: `user_id` (dono, `auth.uid()`), `record_type`, `record_
 
 ## 7. Testes
 
-`sync.test.ts` (dois aparelhos na mesma conta, merge, exclusão, edição pendente, fatores e ajustes no aparelho novo, PIN fora da conta, sair, erro de rede, apagar tudo) e `transport.test.ts` (gravação, leitura paginada, erro sem detalhe técnico).
+`sync.test.ts` (dois aparelhos na mesma conta, merge, exclusão, edição pendente, fatores e ajustes no aparelho novo, sair, erro de rede, apagar tudo) e `transport.test.ts` (gravação, leitura paginada, erro sem detalhe técnico).
 
 Pendentes: teste com a conta de verdade em dois aparelhos; revisão jurídica antes de abrir para outras pessoas (dado de saúde em servidor de terceiros, `compliance/01`).

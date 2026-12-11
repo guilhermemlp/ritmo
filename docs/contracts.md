@@ -68,7 +68,7 @@ export interface Settings {
   usesMedication: boolean;
   reminders: Record<Slot, { enabled: boolean; time: TimeOfDay }>;
   theme: 'system' | 'light' | 'dark'; fontScale: 1 | 1.1 | 1.2; motion: boolean;
-  privacy: { pinHash?: string; discreet: boolean; autoLockMin: 0 | 1 | 5 };
+  privacy: { discreet: boolean };
   coping: string[]; support?: { name: string; phone: string };
   showEpisodeInterval: boolean;
 }
@@ -137,7 +137,7 @@ Entrada comum: `{ days: DayRecord[]; pauses: PauseRange[] }`. `DayRecord` é a v
 - **CSV:** UTF-8 com BOM, separador `;`, `\r\n`, booleanos `sim/não`, listas `a|b`, ausente vazio. Uma linha por check-in; episódios em CSV separado (`ritmo_episodios_*.csv`). Cabeçalhos pt-BR.
 - **Backup JSON:** `{ app:'ritmo', formatVersion:1, schemaVersion:1, exportedAt, settings, checkIns, episodes, notes, factors, pauses }`. Validação Zod; versão maior → `BACKUP_VERSION`.
 - **Resumo (PDF):** gerado no aparelho (`window.print` com CSS de impressão). Seções escolhidas pelo usuário; episódios podem ficar de fora; **notas nunca entram por padrão**.
-- **PIN:** guardar apenas hash (SHA-256 com sal local), nunca o PIN. Bloqueio automático por `autoLockMin`. **Modo discreto:** nome/ícone/notificações neutros.
+- **Modo discreto:** nome/ícone/notificações neutros.
 
 ## 7. Plataforma
 

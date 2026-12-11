@@ -86,3 +86,4 @@ export async function deleteAccount(): Promise<void> {
   if (error) throw new AccountError(friendly(error));
   await c.auth.signOut({ scope: 'local' });
 }
+

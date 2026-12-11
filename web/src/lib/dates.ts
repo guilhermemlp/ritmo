@@ -40,6 +40,18 @@ export function minutesToTime(min: number): TimeOfDay {
   return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 }
 
+/**
+ * "Mais cedo hoje" no registro de episódio: 15:00 se já passou há mais de 1 hora; senão,
+ * 2 horas atrás, sem voltar para ontem. Nunca no futuro.
+ */
+export function earlierToday(now: Date = new Date()): Date {
+  const hour = 60 * 60 * 1000;
+  const three = new Date(now); three.setHours(15, 0, 0, 0);
+  if (now.getTime() - three.getTime() > hour) return three;
+  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
+  return new Date(Math.max(midnight.getTime(), now.getTime() - 2 * hour));
+}
+
 /** Hora de dormir em minutos: antes do meio-dia conta +24 h (00:30 vira 24:30 = 1470). */
 export function bedtimeAdjusted(bed: TimeOfDay): number {
   const m = timeToMinutes(bed);

@@ -4,7 +4,6 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
 import { db, getSettings, listNotes, listPauses, updateSettings } from '@/lib/db';
-import { hashPin } from '@/lib/pin';
 import { loadSampleData } from '@/lib/sample';
 import { todayLocal } from '@/lib/dates';
 
@@ -18,7 +17,6 @@ vi.mock('next/navigation', () => ({
 
 import AjustesPage from './(app)/ajustes/page';
 import SecaoPage from './(app)/ajustes/[secao]/page';
-import BloqueioPage from './(app)/bloqueio/page';
 import CadernoPage from './(app)/caderno/page';
 import HistoricoPage from './(app)/historico/page';
 import HistoricoDiaPage from './(app)/historico/[date]/page';
@@ -40,46 +38,6 @@ beforeEach(async () => {
 });
 
 const at = (path: string, search = ''): void => { route.path = path; route.search = search; };
-
-describe('/bloqueio', () => {
-  const tap = async (digits: string): Promise<void> => { for (const d of digits) await userEvent.click(screen.getByRole('button', { name: d })); };
-
-  it('sem PIN definido, deixa continuar', async () => {
-    at('/bloqueio');
-    renderInShell(<BloqueioPage />);
-    expect(await screen.findByRole('heading', { name: 'Nenhum PIN definido' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }));
-    expect(sessionStorage.getItem('ritmo-unlocked')).toBe('1');
-    expect(nav.replace).toHaveBeenCalledWith('/hoje');
-  });
-
-  it('PIN errado avisa e não destrava', async () => {
-    await updateSettings({ privacy: { discreet: false, autoLockMin: 1, pinHash: await hashPin('1234') } });
-    at('/bloqueio');
-    renderInShell(<BloqueioPage />);
-    await screen.findByRole('heading', { name: 'Digite seu PIN' });
-    await tap('9999');
-    expect(await screen.findByRole('alert')).toHaveTextContent('PIN incorreto');
-    expect(sessionStorage.getItem('ritmo-unlocked')).toBeNull();
-  });
-
-  it('PIN certo destrava e vai para /hoje', async () => {
-    await updateSettings({ privacy: { discreet: false, autoLockMin: 1, pinHash: await hashPin('1234') } });
-    at('/bloqueio');
-    renderInShell(<BloqueioPage />);
-    await screen.findByRole('heading', { name: 'Digite seu PIN' });
-    await tap('1234');
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/hoje'));
-    expect(sessionStorage.getItem('ritmo-unlocked')).toBe('1');
-  });
-
-  it('com PIN e sem desbloqueio na sessão, qualquer tela leva ao bloqueio', async () => {
-    await updateSettings({ privacy: { discreet: false, autoLockMin: 1, pinHash: await hashPin('1234') } });
-    at('/ajustes');
-    renderInShell(<AjustesPage />);
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/bloqueio'));
-  });
-});
 
 describe('/pausa', () => {
   it('"Pausar hoje" grava a pausa e volta ao início', async () => {
@@ -164,13 +122,23 @@ describe('/ajustes', () => {
     for (const m of metas) { expect(m.content).toBe('#0D1315'); expect(m.getAttribute('media')).toBeNull(); }
   });
 
-  it('privacidade: define o PIN guardando só o hash', async () => {
-    secao('privacidade');
-    await userEvent.type(await screen.findByLabelText('Novo PIN'), '4821');
-    await userEvent.click(screen.getByRole('button', { name: 'Definir' }));
-    await waitFor(async () => expect((await getSettings()).privacy.pinHash).toBeTruthy());
-    const s = await getSettings();
-    expect(s.privacy.pinHash).not.toContain('4821');
+  it('dados: com a conta ligada, não oferece dados de exemplo (nem tira da conta)', async () => {
+    await db().syncMeta.put({ key: 'config', enabled: true, userId: 'u1', email: 'a@b.c' });
+    secao('dados');
+    expect(await screen.findByText(/Indisponível com a conta ligada/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Carregar dados de exemplo' })).toBeDisabled();
+  });
+
+  it('conta no primeiro uso: sem menu, e a seta volta ao início (não aos ajustes)', async () => {
+    await updateSettings({ onboardingDone: false });
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://exemplo.supabase.co');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_teste');
+    secao('conta');
+    expect(await screen.findByRole('link', { name: 'Voltar ao início' })).toHaveAttribute('href', '/onboarding');
+    expect(document.getElementById('app')).toHaveClass('nosb');
+    expect(screen.queryByRole('link', { name: 'Voltar aos ajustes' })).toBeNull();
+    expect(nav.replace).not.toHaveBeenCalledWith('/onboarding');
+    vi.unstubAllEnvs();
   });
 
   it('privacidade: modo discreto troca o nome do app', async () => {

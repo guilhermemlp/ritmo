@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bars, Icon, Seg, pad } from '@/components/ui';
 import { useUi } from '@/components/AppShell';
+import { earlierToday } from '@/lib/dates';
 import { addEpisode, removeEpisode } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
 import type { Episode, Scale5 } from '@/types';
@@ -45,8 +46,8 @@ export function EpisodeSheet({ onClose }: { onClose: () => void }): ReactNode {
   const triggers = (factors ?? []).filter((f) => f.kind === 'trigger' && f.active).map((f) => f.label);
 
   const save = async (): Promise<void> => {
-    const at = new Date();
-    if (when === 1) at.setHours(at.getHours() - 1); else if (when === 2) at.setHours(15, 0, 0, 0);
+    const at = when === 2 ? earlierToday() : new Date();
+    if (when === 1) at.setHours(at.getHours() - 1);
     const ep = await addEpisode({ occurredAt: at.toISOString(), urgency: urg, before, sought, outcome, after });
     setSaved(ep); setStep('saved');
   };

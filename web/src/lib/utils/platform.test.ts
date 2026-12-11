@@ -50,7 +50,7 @@ describe('scheduleReminders', () => {
 
   it('só agenda slots ativos e dispara no horário', async () => {
     const show = vi.fn();
-    scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: false, autoLockMin: 1 } }, { show });
+    scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: false } }, { show });
     await vi.advanceTimersByTimeAsync(59_999);
     expect(show).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
@@ -60,7 +60,7 @@ describe('scheduleReminders', () => {
 
   it('reagenda para o dia seguinte depois de disparar', async () => {
     const show = vi.fn();
-    scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: false, autoLockMin: 1 } }, { show });
+    scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: false } }, { show });
     await vi.advanceTimersByTimeAsync(60_000);
     await vi.advanceTimersByTimeAsync(24 * 3600_000);
     expect(show).toHaveBeenCalledTimes(2);
@@ -68,7 +68,7 @@ describe('scheduleReminders', () => {
 
   it('no modo discreto, usa o texto neutro', async () => {
     const show = vi.fn();
-    scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: true, autoLockMin: 1 } }, { show });
+    scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: true } }, { show });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(show).toHaveBeenCalledWith('Ritmo', 'Você tem um lembrete.');
   });
@@ -76,7 +76,7 @@ describe('scheduleReminders', () => {
   it('em dia de pausa não mostra, mas continua agendado', async () => {
     const show = vi.fn();
     const isPaused = vi.fn(() => true);
-    scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: false, autoLockMin: 1 } }, { show, isPaused });
+    scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: false } }, { show, isPaused });
     await vi.advanceTimersByTimeAsync(60_000);
         expect(isPaused).toHaveBeenCalled();
     expect(show).not.toHaveBeenCalled();
@@ -87,7 +87,7 @@ describe('scheduleReminders', () => {
 
   it('cancelar impede qualquer disparo', async () => {
     const show = vi.fn();
-    const stop = scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: false, autoLockMin: 1 } }, { show });
+    const stop = scheduleReminders({ reminders: reminders({ evening: { enabled: true, time: '21:00' } }), privacy: { discreet: false } }, { show });
     stop();
     await vi.advanceTimersByTimeAsync(48 * 3600_000);
     expect(show).not.toHaveBeenCalled();

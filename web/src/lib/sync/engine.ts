@@ -7,7 +7,7 @@ import {
   db, markOutbox, withRemoteApply, type RecordType, type OutboxEntry,
 } from '@/lib/db';
 import type { CheckIn, Episode, Factor, Note, PauseRange, Settings } from '@/types';
-import { lwwWinner, mergeCheckIn, mergeSettings, pickSameSlotWinner, settingsPayload } from './merge';
+import { lwwWinner, mergeCheckIn, mergeSettings, pickSameSlotWinner, sameRecord } from './merge';
 import type { OutgoingRow, RemoteRow, SyncTransport } from './transport';
 
 const CHUNK = 200;
@@ -121,10 +121,7 @@ async function localRecord(type: RecordType, id: string): Promise<unknown | unde
     case 'note': return d.notes.get(id);
     case 'factor': return d.factors.get(id);
     case 'pause': return d.pauses.get(id);
-    case 'settings': {
-      const s = await d.settings.get('singleton');
-      return s ? settingsPayload(s) : undefined;
-    }
+    case 'settings': return d.settings.get('singleton');
   }
 }
 
@@ -204,7 +201,7 @@ async function mergeCheckInRemote(remote: CheckIn): Promise<void> {
   if (byId) {
     const merged = mergeCheckIn(byId, remote);
     await d.checkIns.put(merged);
-    if (JSON.stringify(merged) !== JSON.stringify(remote)) await markOutbox(PENDING('checkIn', merged.id));
+    if (!sameRecord(merged, remote)) await markOutbox(PENDING('checkIn', merged.id));
     return;
   }
   const sameSlot = await d.checkIns.where('[date+slot]').equals([remote.date, remote.slot]).first();

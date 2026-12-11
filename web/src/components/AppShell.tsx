@@ -66,14 +66,13 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
     document.title = settings.privacy.discreet ? 'Notas' : 'Ritmo';
   }, [settings.theme, settings.fontScale, settings.motion, settings.privacy.discreet]);
 
-  /* primeiro uso → onboarding; PIN → bloqueio */
+  /* primeiro uso → onboarding */
   useEffect(() => { if (ready) void seedDefaults(); }, [ready]);
   useEffect(() => {
     if (!ready) return;
     // A volta do e-mail da conta (confirmação ou nova senha) chega em /ajustes/conta: não desviar.
-    if (!settings.onboardingDone && !path.startsWith('/ajustes/conta')) { router.replace('/onboarding'); return; }
-    if (settings.privacy.pinHash && sessionStorage.getItem('ritmo-unlocked') !== '1') router.replace('/bloqueio');
-  }, [ready, settings.onboardingDone, settings.privacy.pinHash, router, path]);
+    if (!settings.onboardingDone && !path.startsWith('/ajustes/conta')) router.replace('/onboarding');
+  }, [ready, settings.onboardingDone, router, path]);
 
   const reduced = (): boolean => !settings.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const closeSheet = useCallback(() => {
@@ -115,7 +114,8 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
 
   const api = useMemo<UiApi>(() => ({ toast, openSheet, closeSheet, openEpisode, openPalette, brand }), [toast, openSheet, closeSheet, openEpisode, openPalette, brand]);
   const sec = sectionOf(path);
-  const bare = path.startsWith('/onboarding') || path.startsWith('/bloqueio');
+  // Primeiro uso: o onboarding e a entrada na conta (aberta a partir dele) ficam sem menu.
+  const bare = path.startsWith('/onboarding') || (ready && !settings.onboardingDone && path.startsWith('/ajustes/conta'));
   const inFlow = path.startsWith('/check-in');
   const viewCls = [inFlow ? 'page' : '', bare ? 'full' : ''].join(' ').trim();
 
@@ -145,7 +145,6 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
             <div className="sp" />
             <button className="sn" onClick={() => setPalette(true)}><Icon n="search" s={20} /><span>Buscar e ir para…</span><span className="kbd">Ctrl K</span></button>
             <Link href="/ajustes" className={`sn ${sec === 'settings' ? 'on' : ''}`}><Icon n="sliders" s={20} /><span>{COPY.nav.settings}</span></Link>
-            <Link href="/bloqueio" className="sn" onClick={() => sessionStorage.removeItem('ritmo-unlocked')}><Icon n="lock" s={20} /><span>Bloquear</span></Link>
           </aside>
 
           <main id="view" className={viewCls} tabIndex={-1}>{children}</main>

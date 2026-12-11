@@ -9,7 +9,6 @@ import { COPY } from '@/lib/copy/pt-BR';
 import { addDays, todayLocal } from '@/lib/dates';
 import { addFactor, createBackup, db, exportCsv, persistStorage, restoreBackup, toggleFactor, updateSettings, wipeAll } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
-import { hashPin } from '@/lib/pin';
 import { canPromptInstall, isInstalled, promptInstall, requestNotificationPermission } from '@/lib/utils/platform';
 import { loadSampleData } from '@/lib/sample';
 import { useSyncStatus } from '@/lib/sync/useSync';
@@ -27,7 +26,8 @@ const Field = ({ value, onChange, placeholder, label, type = 'text' }: { value: 
 export default function SecaoPage(): ReactNode {
   const router = useRouter();
   const { secao } = useParams<{ secao: string }>();
-  const { settings: s } = useSettings();
+  const { settings: s, ready } = useSettings();
+  const firstUse = ready && !s.onboardingDone && secao === 'conta';
   const { toast, brand } = useUi();
   const factors = useFactors();
   const [txt, setTxt] = useState('');
@@ -35,7 +35,6 @@ export default function SecaoPage(): ReactNode {
   const [installed, setInstalled] = useState(false);
   useEffect(() => { setInstalled(isInstalled()); }, []);
   const [txt2, setTxt2] = useState('');
-  const [pin, setPin] = useState('');
   const [confirm, setConfirm] = useState('');
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const syncOn = !!useSyncStatus().config?.enabled;
@@ -107,23 +106,12 @@ export default function SecaoPage(): ReactNode {
       </>
     );
   } else if (secao === 'privacidade') {
-    title = 'PIN e modo discreto';
+    title = 'Modo discreto';
     body = (
       <>
         <div className="list" style={{ marginTop: 18 }}><Sw on={s.privacy.discreet} set={(v) => up({ privacy: { ...s.privacy, discreet: v } })} label="Modo discreto" sub="Nome e avisos neutros" /></div>
-        <div className="sec"><h2>PIN de 4 dígitos</h2></div>
-        {s.privacy.pinHash ? (
-          <button className="btn danger" onClick={() => { up({ privacy: { discreet: s.privacy.discreet, autoLockMin: s.privacy.autoLockMin } }); toast('PIN removido.'); }}>Remover PIN</button>
-        ) : (
-          <div className="row"><Field label="Novo PIN" placeholder="4 dígitos" value={pin} onChange={(v) => setPin(v.replace(/\D/g, '').slice(0, 4))} />
-            <button className="btn sm" disabled={pin.length !== 4} onClick={async () => { up({ privacy: { ...s.privacy, pinHash: await hashPin(pin) } }); setPin(''); toast('PIN definido.'); }}>Definir</button></div>
-        )}
         <div className="sec"><h2>Como aparece um aviso</h2></div>
         <div className="notif"><span className="ap" style={{ background: s.privacy.discreet ? '#586870' : 'var(--accent)' }}><Icon n={s.privacy.discreet ? 'list' : 'sun'} s={20} /></span><div><b>{brand}</b><div className="sub">{s.privacy.discreet ? COPY.privacy.reminderNeutral : 'Hora do check-in da noite.'}</div></div></div>
-        <div className="sec"><h2>Bloqueio automático</h2></div>
-        <Seg label="Bloqueio automático" value={s.privacy.autoLockMin} onChange={(m) => up({ privacy: { ...s.privacy, autoLockMin: m } })}
-          options={[[0, 'Imediato'], [1, '1 min'], [5, '5 min']] as const} />
-        <div style={{ height: 16 }} /><Link className="btn" href="/bloqueio" onClick={() => sessionStorage.removeItem('ritmo-unlocked')}><Icon n="lock" s={18} /> Bloquear agora</Link>
       </>
     );
   } else if (secao === 'dados') {
@@ -138,12 +126,12 @@ export default function SecaoPage(): ReactNode {
         <label className="btn" style={{ cursor: 'pointer' }}><Icon n="upload" s={18} /> Restaurar backup
           <input type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const r = await restoreBackup(await f.text()); toast(`Restaurado: ${r.checkIns} check-ins, ${r.episodes} episódios, ${r.notes} notas.`); } catch (err) { toast((err as Error).message); } }} /></label>
         <div className="sec"><h2>Para explorar</h2></div>
-        <button className="btn" onClick={async () => { if (cloudConfigured()) await signOut().catch(() => undefined); await loadSampleData(); toast('Dados de exemplo carregados (fictícios).'); router.push('/hoje'); }}>Carregar dados de exemplo</button>
-        <p className="note" style={{ marginTop: 8 }}>Substitui os dados atuais por 60 dias fictícios, só para ver as telas de análise.{syncOn ? ' Sai da conta neste aparelho; o que está na conta não muda.' : ''}</p>
+        <button className="btn" disabled={syncOn} onClick={async () => { await loadSampleData(); toast('Dados de exemplo carregados (fictícios).'); router.push('/hoje'); }}>Carregar dados de exemplo</button>
+        <p className="note" style={{ marginTop: 8 }}>{syncOn ? 'Indisponível com a conta ligada, para os dados fictícios não se misturarem aos seus.' : 'Substitui os dados atuais por 60 dias fictícios, só para ver as telas de análise.'}</p>
         <div className="sec"><h2>Apagar tudo</h2></div>
         {syncOn && <p className="note" style={{ margin: '0 0 8px' }}>Apaga só neste aparelho e sai da conta aqui. O que está salvo na conta continua lá. Para apagar a conta, use Ajustes → Conta.</p>}
         <div className="row"><Field label="Digite APAGAR para confirmar" placeholder="Digite APAGAR" value={confirm} onChange={setConfirm} />
-          <button className="btn danger sm" disabled={confirm !== 'APAGAR'} onClick={async () => { if (cloudConfigured()) await signOut().catch(() => undefined); await wipeAll(); sessionStorage.removeItem('ritmo-unlocked'); setConfirm(''); toast('Tudo foi apagado.'); router.replace('/onboarding'); }}><Icon n="trash" s={18} /> Apagar</button></div>
+          <button className="btn danger sm" disabled={confirm !== 'APAGAR'} onClick={async () => { if (cloudConfigured()) await signOut().catch(() => undefined); await wipeAll(); setConfirm(''); toast('Tudo foi apagado.'); router.replace('/onboarding'); }}><Icon n="trash" s={18} /> Apagar</button></div>
         <span hidden>{String(db)}</span>
       </>
     );
@@ -188,7 +176,9 @@ export default function SecaoPage(): ReactNode {
 
   return (
     <>
-      <div className="hdr"><div className="row"><Link className="ib" href="/ajustes" aria-label="Voltar aos ajustes" style={{ marginLeft: -10 }}><Icon n="left" s={24} /></Link><div className="eyebrow">Ajustes</div></div></div>
+      <div className="hdr"><div className="row">{firstUse
+        ? <><Link className="ib" href="/onboarding" aria-label="Voltar ao início" style={{ marginLeft: -10 }}><Icon n="left" s={24} /></Link><div className="eyebrow">Primeiro acesso</div></>
+        : <><Link className="ib" href="/ajustes" aria-label="Voltar aos ajustes" style={{ marginLeft: -10 }}><Icon n="left" s={24} /></Link><div className="eyebrow">Ajustes</div></>}</div></div>
       <h1 className="title-lg">{title}</h1>
       {body}
     </>
