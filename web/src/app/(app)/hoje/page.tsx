@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { sleepRegularity } from '@/lib/calculations';
 import { COPY } from '@/lib/copy/pt-BR';
+import { useUi } from '@/components/AppShell';
 import { addDays, todayLocal } from '@/lib/dates';
 import { db, endPause, persistStorage } from '@/lib/db';
 import { useDays, useNotes } from '@/lib/hooks';
@@ -19,6 +20,7 @@ const NAME: Record<Slot, string> = { morning: COPY.home.checkInMorning, midday: 
 const lastOf = (days: DayRecord[], k: 'mood' | 'energy' | 'agitation'): number | undefined => [...days].reverse().find((d) => d[k] !== undefined)?.[k];
 
 export default function HojePage(): ReactNode {
+  const { brand } = useUi();
   const days = useDays(30);
   const notes = useNotes();
   const syncOn = !!useSyncStatus().config?.enabled;
@@ -56,7 +58,7 @@ export default function HojePage(): ReactNode {
   return (
     <>
       <div className="hdr">
-        <div className="brand"><i />{COPY.app.name}</div>
+        <Link href="/hoje" className="brand" aria-label={`${brand}: ir para o início`}><i />{brand}</Link>
         <div className="gl">
           <Link className="ib" href="/ajustes" aria-label="Ajustes"><Icon n="sliders" s={21} /></Link>
         </div>

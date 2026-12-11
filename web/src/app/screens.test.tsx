@@ -54,6 +54,22 @@ describe('/hoje', () => {
   });
 });
 
+describe('logo do app', () => {
+  it('leva ao início, na barra lateral e no topo da tela Hoje', async () => {
+    await updateSettings({ onboardingDone: true });
+    renderInShell(<HojePage />);
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Ritmo: ir para o início' })).toHaveLength(2));
+    for (const l of screen.getAllByRole('link', { name: 'Ritmo: ir para o início' })) expect(l).toHaveAttribute('href', '/hoje');
+  });
+
+  it('no modo discreto, o topo da tela Hoje mostra o nome neutro', async () => {
+    await updateSettings({ onboardingDone: true, privacy: { discreet: true } });
+    renderInShell(<HojePage />);
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Notas: ir para o início' })).toHaveLength(2));
+    expect(screen.queryByRole('link', { name: /Ritmo/ })).toBeNull();
+  });
+});
+
 describe('/check-in', () => {
   it('abre o slot pedido na URL e grava a resposta no aparelho', async () => {
     await updateSettings({ onboardingDone: true });
@@ -119,6 +135,17 @@ describe('/check-in — emoções no bloco Humor', () => {
     expect(await humor()).toEqual({ value: 2, extra: 'Euforia' });
     await userEvent.click(chip('Tristeza'));
     await waitFor(async () => expect(await humor()).toEqual({ value: 2, extra: 'Euforia', emotions: ['sadness'] }));
+  });
+
+  it('modo completo: a escala de ansiedade explica que mede intensidade, e a emoção, presença', async () => {
+    await updateSettings({ onboardingDone: true, mode: 'complete' });
+    route.path = '/check-in';
+    route.search = 'slot=midday';
+    renderInShell(<CheckInPage />);
+    await screen.findByText('Quais emoções você percebeu?');
+    await userEvent.click(screen.getByRole('button', { name: /Energia e ativação/ }));
+    expect(await screen.findByRole('radiogroup', { name: 'Intensidade da ansiedade' })).toBeInTheDocument();
+    expect(screen.getByText(/Em Humor, marcar Ansiedade registra só que ela esteve presente/)).toBeInTheDocument();
   });
 
   it('registro novo não mostra o detalhe antigo de escolha única', async () => {

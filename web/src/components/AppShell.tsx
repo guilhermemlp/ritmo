@@ -130,7 +130,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactNode {
       <div className="stage">
         <div id="app" className={bare ? 'nosb' : ''}>
           <aside className="side" id="side" aria-label="Navegação principal">
-            <div className="brand"><i />{brand}</div>
+            <Link href="/hoje" className="brand" aria-label={`${brand}: ir para o início`}><i />{brand}</Link>
             <button className="btn warm" onClick={() => openEpisode()}><Icon n="plus" s={20} /> Registrar episódio <span className="kbd" style={{ marginLeft: 'auto', background: 'transparent', color: '#fff', borderColor: '#fff6' }}>E</span></button>
             <Link className="btn" href="/check-in"><Icon n="check" s={18} /> Fazer check-in <span className="kbd" style={{ marginLeft: 'auto' }}>C</span></Link>
             {groups.map((g) => (

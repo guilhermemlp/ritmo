@@ -15,7 +15,7 @@ import type { BlockKey, Rel5, Slot } from '@/types';
 const REL = COPY.scale.labels;
 type Rec = Record<string, unknown>;
 type Item =
-  | { t: 'sc'; k: string; l?: string; lo?: string; hi?: string; mid?: string }
+  | { t: 'sc'; k: string; l?: string; lo?: string; hi?: string; mid?: string; note?: string }
   | { t: 'seg'; k: string; l: string; opts: [string, unknown][] }
   | { t: 'chips'; k: string; l: string; src?: 'subs' | 'tags'; list?: string[] }
   | { t: 'step'; k: string; l: string; def: number; when?: (b: Rec) => boolean }
@@ -36,7 +36,7 @@ function blocks(complete: boolean, usesMed: boolean): Cfg[] {
       items: [sc('value'), { t: 'var' }, { t: 'multi', k: 'emotions', l: COPY.emotions.question, hint: COPY.emotions.hint, opts: COPY.emotions.list }], sel: [
       { k: 'extra', l: 'Além do humor predominante, o que mais esteve presente?', opts: ['Alegria', 'Euforia', 'Irritabilidade', 'Tristeza', 'Ansiedade', 'Vazio', 'Calma'], legacy: true },
       { k: 'course', l: 'Como o humor se comportou ao longo do dia?', opts: ['Estável', 'Oscilou várias vezes', 'Piorou ao longo do dia', 'Melhorou ao longo do dia'] }] },
-    { id: 'energy', n: 2, title: B.energy.title, description: B.energy.description, items: [sc('energy', 'Energia'), sc('agitation', 'Agitação interna'), ...(complete ? [sc('anxiety', 'Ansiedade')] : []), { t: 'var' }], sel: [
+    { id: 'energy', n: 2, title: B.energy.title, description: B.energy.description, items: [sc('energy', 'Energia'), sc('agitation', 'Agitação interna'), ...(complete ? [{ ...sc('anxiety', COPY.anxiety.scaleLabel), note: COPY.anxiety.scaleNote } as Item] : []), { t: 'var' }], sel: [
       { k: 'combo', l: 'Como energia e agitação se combinaram?', opts: ['Muita energia sem inquietação', 'Inquietação mesmo cansado', 'As duas altas', 'As duas baixas'] },
       { k: 'course', l: 'Como a energia se comportou ao longo do dia?', opts: ['Estável', 'Oscilou', 'Caiu à tarde', 'Aumentou à noite'] }] },
     { id: 'sleep', n: 3, title: B.sleep.title, description: B.sleep.description, items: [{ t: 'sleep' }, sc('rest', 'Descanso ao acordar', 'Exausto', 'Muito descansado', 'Razoável')], sel: [
@@ -82,11 +82,13 @@ function CheckInInner(): ReactNode {
   const start = useRef(Date.now());
   const deb = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  // Depende só do valor de `slot`: reabrir o bloco inicial só quando o período muda de fato.
+  const slotParam = params.get('slot');
   useEffect(() => {
-    const s = params.get('slot');
+    const s = slotParam;
     const v = s === 'morning' || s === 'midday' || s === 'evening' ? s : slotFor(new Date().getHours());
     setSlot(v); setOpen(v === 'morning' ? 'sleep' : 'mood');
-  }, [params]);
+  }, [slotParam]);
 
   const checkIn = useLiveQuery(() => (slot ? getCheckIn(date, slot) : undefined), [slot, date]);
   if (!slot || !ready || !factors) return <div aria-busy="true" />;
@@ -127,6 +129,7 @@ function CheckInInner(): ReactNode {
             </div>
             <div className="sends"><span>{it.lo ?? REL[0]}</span><span>{it.mid ?? COPY.scale.usual}</span><span>{it.hi ?? REL[4]}</span></div>
           </div>
+          {it.note && <p className="note" style={{ marginTop: 4 }}>{it.note}</p>}
           {idx === 0 && <p className="note hint">{COPY.checkIn.hint}</p>}
         </div>
       );

@@ -27,6 +27,14 @@ export const COPY = {
     saved: 'Registro salvo',
     deleted: 'Check-in excluído.', undo: 'Desfazer', remove: 'Excluir este check-in',
   },
+  /**
+   * Ansiedade aparece em dois lugares, com papéis diferentes: em Humor, a emoção marcada diz só que ela
+   * esteve presente; em Energia e ativação (modo completo), a escala diz o quanto, comparado ao habitual.
+   */
+  anxiety: {
+    scaleLabel: 'Intensidade da ansiedade',
+    scaleNote: 'Quanto ela pesou, comparado ao seu habitual. Em Humor, marcar Ansiedade registra só que ela esteve presente.',
+  },
   /** Emoções do bloco Humor, na ordem da tela. O id é o que fica salvo; o rótulo pode mudar. */
   emotions: {
     question: 'Quais emoções você percebeu?',
