@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
 import { completeCheckIn, getCheckIn, getSettings, saveBlock, updateSettings } from '@/lib/db';
@@ -192,6 +192,74 @@ describe('/check-in — dia passado, vindo do Histórico', () => {
     await userEvent.click(screen.getAllByRole('radio', { name: 'Abaixo' })[0]!);
     await waitFor(async () => expect((await getCheckIn(todayLocal(), 'midday'))?.answers.mood?.value).toBe(2));
     expect(screen.queryByRole('button', { name: COPY.checkIn.remove })).toBeInTheDocument();
+  });
+});
+
+describe('/check-in — revisão dos blocos (sem perguntas repetidas)', () => {
+  const abrir = async (slot: 'morning' | 'midday', mode: 'essential' | 'complete' = 'essential'): Promise<void> => {
+    await updateSettings({ onboardingDone: true, mode });
+    route.path = '/check-in';
+    route.search = `slot=${slot}`;
+    renderInShell(<CheckInPage />);
+    await screen.findAllByRole('radio');
+  };
+  const opcoes = (nome: RegExp): string[] => within(screen.getByRole('combobox', { name: nome })).getAllByRole('option').map((o) => o.textContent ?? '');
+  const bloco = async (nome: RegExp): Promise<void> => { await userEvent.click(screen.getByRole('button', { name: nome })); };
+  const salvo = async (slot: 'morning' | 'midday'): Promise<Record<string, unknown>> => ((await getCheckIn(todayLocal(), slot))?.answers ?? {}) as Record<string, unknown>;
+
+  it('o aprofundamento se chama "Aprofundamento opcional" e a direção do humor é neutra (sem oscilar, que é o chip)', async () => {
+    await abrir('midday');
+    expect(screen.getByText('Aprofundamento opcional')).toBeInTheDocument();
+    expect(screen.queryByText('Detalhes adicionais')).toBeNull();
+    expect(screen.getByRole('button', { name: COPY.checkIn.varied })).toBeInTheDocument();
+    expect(opcoes(/direção ao longo do dia/)).toEqual([COPY.checkIn.noDetail, 'Subiu ao longo do dia', 'Baixou ao longo do dia']);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /direção ao longo do dia/ }), 'Baixou ao longo do dia');
+    await waitFor(async () => expect((await salvo('midday')).mood).toEqual({ course: 'Baixou ao longo do dia' })); // salvamento automático
+  });
+
+  it('valores antigos que saíram da lista continuam visíveis e editáveis', async () => {
+    await saveBlock(todayLocal(), 'midday', 'mood', { course: 'Piorou ao longo do dia' });
+    await saveBlock(todayLocal(), 'midday', 'cognition', { main: 'Ruminação' });
+    await abrir('midday');
+    expect(screen.getByRole('combobox', { name: /humor teve uma direção/ })).toHaveValue('Piorou ao longo do dia');
+    await bloco(/Pensamentos e cognição/);
+    expect(await screen.findByRole('combobox', { name: /Algo mais esteve presente/ })).toHaveValue('Ruminação');
+    expect((await salvo('midday')).cognition).toEqual({ main: 'Ruminação' });
+  });
+
+  it('energia: a combinação (derivável das escalas) não aparece em registro novo, mas aparece no antigo', async () => {
+    await abrir('midday');
+    await bloco(/Energia e ativação/);
+    await screen.findByRole('radiogroup', { name: 'Energia' });
+    expect(screen.queryByRole('combobox', { name: /se combinaram/ })).toBeNull();
+    expect(opcoes(/energia teve uma direção/)).toEqual([COPY.checkIn.noDetail, 'Caiu à tarde', 'Aumentou à noite']);
+  });
+
+  it('energia: registro antigo com a combinação continua íntegro', async () => {
+    await saveBlock(todayLocal(), 'midday', 'energy', { energy: 4, combo: 'As duas altas' });
+    await abrir('midday');
+    await bloco(/Energia e ativação/);
+    expect(await screen.findByRole('combobox', { name: /se combinaram/ })).toHaveValue('As duas altas');
+  });
+
+  it('sono: "Acordei várias vezes" só no essencial; no completo o número de despertares cobre isso', async () => {
+    await abrir('morning', 'essential');
+    expect(opcoes(/O que mais marcou a noite/)).toContain('Acordei várias vezes');
+    expect(opcoes(/O que mais marcou a noite/)).toContain('Dormi pouco sem sentir necessidade de mais');
+    expect(screen.queryByRole('combobox', { name: /Quantas vezes acordou/ })).toBeNull();
+  });
+
+  it('sono no modo completo', async () => {
+    await abrir('morning', 'complete');
+    expect(opcoes(/O que mais marcou a noite/)).not.toContain('Acordei várias vezes');
+    expect(screen.getByRole('combobox', { name: /Quantas vezes acordou/ })).toBeInTheDocument();
+  });
+
+  it('cognição: o aprofundamento só traz o que as escalas não medem', async () => {
+    await abrir('midday');
+    await bloco(/Pensamentos e cognição/);
+    expect(await screen.findByRole('radiogroup', { name: 'Ruminação (voltar ao que já aconteceu)' })).toBeInTheDocument();
+    expect(opcoes(/Algo mais esteve presente/)).toEqual([COPY.checkIn.noDetail, 'Preocupação', 'Mente vazia']);
   });
 });
 

@@ -21,7 +21,7 @@ export const COPY = {
     optionalTitle: 'Se quiser olhar mais de perto',
     optionalSubtitle: 'Os blocos que você ativou aparecem abaixo. Preencha apenas os que fizerem sentido neste dia.',
     open: 'Abrir', close: 'Fechar', save: 'Salvar check-in', hint: 'Toque em um ponto para registrar',
-    varied: 'Variou bastante', details: 'Detalhes adicionais', noDetail: 'Não quero detalhar agora',
+    varied: 'Variou bastante', details: 'Aprofundamento opcional', noDetail: 'Não quero detalhar agora',
     progress: (n: number, m: number): string => `${n} de ${m} blocos com registro`,
     draftSaved: 'Rascunho salvo. Você retoma de onde parou.',
     saved: 'Registro salvo',
@@ -38,7 +38,7 @@ export const COPY = {
   /** Emoções do bloco Humor, na ordem da tela. O id é o que fica salvo; o rótulo pode mudar. */
   emotions: {
     question: 'Quais emoções você percebeu?',
-    hint: 'Marque quantas quiser, ou nenhuma. Elas podem aparecer juntas.',
+    hint: 'Marque quantas quiser. Emoções diferentes podem aparecer ao mesmo tempo.',
     list: [
       ['joy', 'Alegria'], ['enthusiasm', 'Entusiasmo'], ['calm', 'Tranquilidade'], ['sadness', 'Tristeza'],
       ['irritability', 'Irritabilidade'], ['anger', 'Raiva'], ['anxiety', 'Ansiedade'], ['fear', 'Medo'],
@@ -49,8 +49,8 @@ export const COPY = {
   blocks: {
     mood: { n: 1, title: 'Humor', description: 'Acima ou abaixo do habitual descreve intensidade, não significa necessariamente melhor ou pior. Emoções diferentes, como tristeza e irritabilidade, podem coexistir: marque as que perceber.' },
     energy: { n: 2, title: 'Energia e ativação', description: 'Energia, agitação e atividade não são a mesma coisa. Você pode ter muita energia sem inquietação, ou sentir agitação mesmo estando cansada.' },
-    sleep: { n: 3, title: 'Sono', description: 'A avaliação geral não substitui duração e descanso. Nos detalhes, diferencie dormir pouco por dificuldade para dormir de dormir pouco sem sentir necessidade de continuar dormindo.' },
-    cognition: { n: 4, title: 'Pensamentos e cognição', description: 'Pensamentos rápidos, ruminação, preocupação e dificuldade de concentração podem ter experiências diferentes. A resposta geral é apenas um resumo; detalhe o que ocorreu quando fizer sentido.' },
+    sleep: { n: 3, title: 'Sono', description: 'A avaliação geral não substitui duração e descanso. No aprofundamento, diferencie dormir pouco por dificuldade para dormir de dormir pouco sem sentir necessidade de continuar dormindo.' },
+    cognition: { n: 4, title: 'Pensamentos e cognição', description: 'Pensamentos rápidos, ruminação (voltar ao que já aconteceu), preocupação (com o que vem pela frente) e dificuldade de concentração são experiências diferentes. Cada escala mede uma delas; a preocupação fica no aprofundamento.' },
     behavior: { n: 5, title: 'Comportamento e sociabilidade', description: 'Interagir mais não significa necessariamente agir por impulso. Observe separadamente fala, iniciativa e capacidade de concluir o essencial.' },
     impulsivity: { n: 6, title: 'Impulsividade e compulsividade', description: 'Registre se houve um impulso ou episódio. O detalhe de cada um fica no registro de episódio.' },
     routine: { n: 7, title: 'Rotina, medicação e consumo', description: 'Medicação, cafeína, exercício e eventos estressantes ajudam a entender o que anda junto com a sua energia.' },

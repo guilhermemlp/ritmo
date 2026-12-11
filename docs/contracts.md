@@ -37,7 +37,11 @@ export interface MoodBlock      {
   varied?: boolean; course?: string;
   extra?: string;            // legado (escolha única, texto): só lido e editável em registros antigos; não converter
 }
-export interface EnergyBlock    { energy?: Rel5; agitation?: Rel5; anxiety?: Rel5; varied?: boolean; combo?: string; course?: string }
+export interface EnergyBlock    { energy?: Rel5; agitation?: Rel5; anxiety?: Rel5; varied?: boolean; course?: string;
+  combo?: string;            // legado (RF-55): só lido e editável em registros antigos
+}
+// RF-55: `varied` = oscilação; `course` = direção. Valores antigos de `course`, `quality` e
+// `cognition.main` que saíram das listas continuam válidos e aparecem no registro que os tem.
 export interface SleepBlock     { bedtime?: TimeOfDay; wakeTime?: TimeOfDay; rest?: Rel5; quality?: string; awakenings?: string }
 export interface CognitionBlock { speed?: Rel5; rumination?: Rel5; focus?: Rel5; main?: string }
 export type Completion = 'yes' | 'partial' | 'no';

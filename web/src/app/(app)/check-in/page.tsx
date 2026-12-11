@@ -35,15 +35,19 @@ function blocks(complete: boolean, usesMed: boolean): Cfg[] {
     { id: 'mood', n: 1, title: B.mood.title, description: B.mood.description,
       items: [sc('value'), { t: 'var' }, { t: 'multi', k: 'emotions', l: COPY.emotions.question, hint: COPY.emotions.hint, opts: COPY.emotions.list }], sel: [
       { k: 'extra', l: 'Além do humor predominante, o que mais esteve presente?', opts: ['Alegria', 'Euforia', 'Irritabilidade', 'Tristeza', 'Ansiedade', 'Vazio', 'Calma'], legacy: true },
-      { k: 'course', l: 'Como o humor se comportou ao longo do dia?', opts: ['Estável', 'Oscilou várias vezes', 'Piorou ao longo do dia', 'Melhorou ao longo do dia'] }] },
+      // Oscilação fica no chip "Variou bastante"; aqui só a direção, em termos neutros (subir não é melhorar).
+      { k: 'course', l: 'O humor teve uma direção ao longo do dia?', opts: ['Subiu ao longo do dia', 'Baixou ao longo do dia'] }] },
     { id: 'energy', n: 2, title: B.energy.title, description: B.energy.description, items: [sc('energy', 'Energia'), sc('agitation', 'Agitação interna'), ...(complete ? [{ ...sc('anxiety', COPY.anxiety.scaleLabel), note: COPY.anxiety.scaleNote } as Item] : []), { t: 'var' }], sel: [
-      { k: 'combo', l: 'Como energia e agitação se combinaram?', opts: ['Muita energia sem inquietação', 'Inquietação mesmo cansado', 'As duas altas', 'As duas baixas'] },
-      { k: 'course', l: 'Como a energia se comportou ao longo do dia?', opts: ['Estável', 'Oscilou', 'Caiu à tarde', 'Aumentou à noite'] }] },
+      // A combinação sai das escalas de energia e agitação: só aparece em registros antigos que a têm.
+      { k: 'combo', l: 'Como energia e agitação se combinaram?', opts: ['Muita energia sem inquietação', 'Inquietação mesmo cansado', 'As duas altas', 'As duas baixas'], legacy: true },
+      { k: 'course', l: 'A energia teve uma direção ao longo do dia?', opts: ['Caiu à tarde', 'Aumentou à noite'] }] },
     { id: 'sleep', n: 3, title: B.sleep.title, description: B.sleep.description, items: [{ t: 'sleep' }, sc('rest', 'Descanso ao acordar', 'Exausto', 'Muito descansado', 'Razoável')], sel: [
-      { k: 'quality', l: 'Como foi dormir?', opts: ['Dormi bem', 'Dormi pouco sem sentir necessidade de mais', 'Tive dificuldade para pegar no sono', 'Acordei várias vezes', 'Acordei muito cedo'] },
+      // No modo completo, "acordei várias vezes" já é medido pelo número de despertares.
+      { k: 'quality', l: 'O que mais marcou a noite?', opts: ['Dormi bem', 'Dormi pouco sem sentir necessidade de mais', 'Tive dificuldade para pegar no sono', ...(complete ? [] : ['Acordei várias vezes']), 'Acordei muito cedo'] },
       ...(complete ? [{ k: 'awakenings', l: 'Quantas vezes acordou?', opts: ['Nenhuma', '1 vez', '2 vezes', '3 ou mais'] }] : [])] },
-    { id: 'cognition', n: 4, title: B.cognition.title, description: B.cognition.description, items: [sc('speed', 'Velocidade dos pensamentos', 'Bem mais lentos', 'Bem mais rápidos'), sc('rumination', 'Mente presa em preocupações', 'Bem menos', 'Bem mais'), sc('focus', 'Dificuldade de concentração', 'Bem menos', 'Bem mais')],
-      sel: [{ k: 'main', l: 'O que mais ocorreu?', opts: ['Pensamentos acelerados', 'Ruminação', 'Preocupação', 'Dificuldade de concentração', 'Mente vazia'] }] },
+    { id: 'cognition', n: 4, title: B.cognition.title, description: B.cognition.description, items: [sc('speed', 'Velocidade dos pensamentos', 'Bem mais lentos', 'Bem mais rápidos'), sc('rumination', 'Ruminação (voltar ao que já aconteceu)', 'Bem menos', 'Bem mais'), sc('focus', 'Dificuldade de concentração', 'Bem menos', 'Bem mais')],
+      // Só o que as escalas não medem. Os valores salvos ("Preocupação", "Mente vazia") são os mesmos de antes.
+      sel: [{ k: 'main', l: 'Algo mais esteve presente nos pensamentos?', opts: ['Preocupação', 'Mente vazia'] }] },
     { id: 'behavior', n: 5, title: B.behavior.title, description: B.behavior.description, items: [sc('initiation', 'Começar as tarefas', 'Bem mais difícil', 'Bem mais fácil'), sc('sociability', 'Fala e socialização', 'Bem menos', 'Bem mais'), sc('initiative', 'Projetos e iniciativas', 'Bem menos', 'Bem mais'),
       { t: 'seg', k: 'completion', l: 'Cumpriu o essencial do dia?', opts: [['Sim', 'yes'], ['Em parte', 'partial'], ['Não', 'no']] }], sel: [] },
     { id: 'impulsivity', n: 6, opt: 'impulsivity', title: B.impulsivity.title, description: B.impulsivity.description, items: [{ t: 'seg', k: 'had', l: 'Houve algum impulso ou episódio hoje?', opts: YN }, { t: 'imp' }], sel: [] },
@@ -60,6 +64,8 @@ function blocks(complete: boolean, usesMed: boolean): Cfg[] {
   ];
 }
 
+/** Opções de um aprofundamento, mais o valor já salvo quando ele não está mais na lista (registros antigos). */
+const optsWith = (s: Sel, cur: unknown): string[] => (typeof cur === 'string' && cur && !s.opts.includes(cur) ? [...s.opts, cur] : s.opts);
 const slotFor = (h: number): Slot => (h < 12 ? 'morning' : h >= 18 ? 'evening' : 'midday');
 const has = (v: unknown): boolean => v !== undefined && v !== null && !(Array.isArray(v) && v.length === 0);
 
@@ -203,7 +209,7 @@ function CheckInInner(): ReactNode {
                 <div className="dgrid">{sels.map((s) => (
                   <label className="sel" key={s.k}><span>{s.l}</span>
                     <select aria-label={s.l} value={(b[s.k] as string | undefined) ?? ''} onChange={(e) => set(c.id, s.k, e.target.value || undefined)}>
-                      <option value="">{COPY.checkIn.noDetail}</option>{s.opts.map((o) => <option key={o} value={o}>{o}</option>)}
+                      <option value="">{COPY.checkIn.noDetail}</option>{optsWith(s, b[s.k]).map((o) => <option key={o} value={o}>{o}</option>)}
                     </select></label>))}</div></div>
             )}
           </div>
