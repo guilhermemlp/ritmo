@@ -14,7 +14,11 @@ export const DEFAULT_FACTORS: Omit<Factor, 'id'>[] = [
   ...['Trabalho', 'Conflito', 'Solidão', 'Boa notícia', 'Dia corrido', 'Tempo livre'].map((label) => ({ kind: 'tag' as const, label, active: true })),
 ];
 
-/** Id fixo dos fatores padrão: aparelhos sincronizados geram o mesmo id e não duplicam a lista. */
+/**
+ * Id fixo dos fatores padrão: aparelhos sincronizados geram o mesmo id e não duplicam a lista.
+ * O id sai do rótulo salvo, então os rótulos de DEFAULT_FACTORS nunca mudam. Para mostrar outro
+ * texto na tela, use `tagLabel` (copy), como em "Solidão" → "Fiquei sozinho(a)".
+ */
 export const defaultFactorId = (f: Omit<Factor, 'id'>): string =>
   `padrao-${f.kind}-${f.label.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, '-')}`;
 

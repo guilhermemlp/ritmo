@@ -3,7 +3,7 @@
  * Um check-in por (date, slot). Restauração valida TUDO antes de apagar qualquer coisa.
  */
 import Dexie, { type Table } from 'dexie';
-import { emotionLabels } from '@/lib/copy/pt-BR';
+import { emotionLabels, tagLabel } from '@/lib/copy/pt-BR';
 import { todayLocal } from '@/lib/dates';
 import type {
   BlockAnswers, BlockKey, CheckIn, DateRange, Episode, Factor, FactorKind, ISODateTime, LocalDate, Note, PauseRange, Settings, Slot,
@@ -255,6 +255,10 @@ export const CSV_HEADER = [
   'vel_pensamento', 'ruminacao', 'dificuldade_foco', 'iniciar_tarefas', 'sociabilidade', 'iniciativa', 'concluiu',
   'houve_episodio', 'medicacao', 'medicacao_hora', 'consumo', 'cafe_xicaras', 'ultima_cafeina', 'exercicio', 'estressor',
   'marcas', 'duracao_s',
+  // Aprofundamento (RF-55), sempre no fim para não deslocar as colunas acima. `_legado`: pergunta que
+  // não aparece mais em registros novos, exportada para não perder o que já foi registrado.
+  'humor_oscilou', 'humor_direcao', 'humor_outro_legado', 'energia_oscilou', 'energia_direcao', 'energia_combinacao_legado',
+  'sono_qualidade', 'sono_despertares', 'pensamentos_outro', 'ciclo_fase', 'ciclo_sensacoes',
 ] as const;
 
 /** CSV de check-ins: UTF-8 com BOM, separador `;`, `\r\n`. Episódios e notas NÃO entram aqui. */
@@ -269,7 +273,9 @@ export async function exportCsv(range: DateRange): Promise<Blob> {
       a.behavior?.completion === 'yes' ? 'sim' : a.behavior?.completion === 'partial' ? 'em parte' : a.behavior?.completion === 'no' ? 'não' : '',
       yn(a.impulsivity?.had), yn(a.routine?.medTaken), a.routine?.medTime, (a.routine?.substances ?? []).join('|'),
       a.routine?.caffeineCups, a.routine?.lastCaffeine, yn(a.routine?.exercised), yn(a.routine?.stressor),
-      (a.routine?.tags ?? []).join('|'), c.durationSec,
+      (a.routine?.tags ?? []).map(tagLabel).join('|'), c.durationSec,
+      yn(a.mood?.varied), a.mood?.course, a.mood?.extra, yn(a.energy?.varied), a.energy?.course, a.energy?.combo,
+      a.sleep?.quality, a.sleep?.awakenings, a.cognition?.main, a.cycle?.phase, (a.cycle?.sensations ?? []).join('|'),
     ].map(esc).join(';');
   });
   return new Blob(['﻿', [CSV_HEADER.join(';'), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });

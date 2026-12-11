@@ -130,6 +130,47 @@ describe('CSV', () => {
     expect(sem!.split(';')[cols.indexOf('emocoes')]).toBe('');
   });
 
+  it('as colunas que já existiam continuam na mesma ordem; o aprofundamento vem no fim', () => {
+    expect(CSV_HEADER.slice(0, 28)).toEqual([
+      'data', 'tipo', 'status', 'humor', 'emocoes', 'energia', 'agitacao', 'ansiedade', 'dormiu_as', 'acordou_as', 'descanso',
+      'vel_pensamento', 'ruminacao', 'dificuldade_foco', 'iniciar_tarefas', 'sociabilidade', 'iniciativa', 'concluiu',
+      'houve_episodio', 'medicacao', 'medicacao_hora', 'consumo', 'cafe_xicaras', 'ultima_cafeina', 'exercicio', 'estressor',
+      'marcas', 'duracao_s',
+    ]);
+    expect(CSV_HEADER.slice(28)).toEqual([
+      'humor_oscilou', 'humor_direcao', 'humor_outro_legado', 'energia_oscilou', 'energia_direcao', 'energia_combinacao_legado',
+      'sono_qualidade', 'sono_despertares', 'pensamentos_outro', 'ciclo_fase', 'ciclo_sensacoes',
+    ]);
+  });
+
+  it('exporta o aprofundamento (inclusive o legado); vazio quando não respondido', async () => {
+    const d = '2026-05-05';
+    await saveBlock(d, 'evening', 'mood', { value: 3, varied: true, course: 'Subiu ao longo do dia', extra: 'Euforia' });
+    await saveBlock(d, 'evening', 'energy', { energy: 4, varied: true, course: 'Caiu à tarde', combo: 'As duas altas' });
+    await saveBlock(d, 'evening', 'sleep', { quality: 'Dormi pouco sem sentir necessidade de mais', awakenings: '2 vezes' });
+    await saveBlock(d, 'evening', 'cognition', { main: 'Preocupação' });
+    await saveBlock(d, 'evening', 'cycle', { phase: 'Lútea', sensations: ['Cólica', 'Cansaço'] });
+    await saveBlock(d, 'evening', 'routine', { tags: ['Solidão', 'Trabalho'] });
+    await saveBlock('2026-05-06', 'evening', 'mood', { value: 2 });
+    const csv = await text(await exportCsv({ from: d, to: '2026-05-06' }));
+    const [head, cheio, vazio] = csv.replace(/^\uFEFF/, '').split('\r\n');
+    const col = (linha: string | undefined, nome: string): string | undefined => linha?.split(';')[head!.split(';').indexOf(nome)];
+    expect(col(cheio, 'humor_oscilou')).toBe('sim');
+    expect(col(cheio, 'humor_direcao')).toBe('Subiu ao longo do dia');
+    expect(col(cheio, 'humor_outro_legado')).toBe('Euforia');
+    expect(col(cheio, 'energia_oscilou')).toBe('sim');
+    expect(col(cheio, 'energia_direcao')).toBe('Caiu à tarde');
+    expect(col(cheio, 'energia_combinacao_legado')).toBe('As duas altas');
+    expect(col(cheio, 'sono_qualidade')).toBe('Dormi pouco sem sentir necessidade de mais');
+    expect(col(cheio, 'sono_despertares')).toBe('2 vezes');
+    expect(col(cheio, 'pensamentos_outro')).toBe('Preocupação');
+    expect(col(cheio, 'ciclo_fase')).toBe('Lútea');
+    expect(col(cheio, 'ciclo_sensacoes')).toBe('Cólica|Cansaço');
+    expect(col(cheio, 'marcas')).toBe('Fiquei sozinho(a)|Trabalho');
+    for (const nome of CSV_HEADER.slice(28)) expect(col(vazio, nome)).toBe('');
+    expect(vazio?.split(';')).toHaveLength(CSV_HEADER.length);
+  });
+
   it('escapa aspas e ponto e vírgula', async () => {
     await saveBlock('2026-05-02', 'evening', 'routine', { tags: ['a;b', 'c"d'] });
     const csv = await text(await exportCsv({ from: '2026-05-02', to: '2026-05-02' }));

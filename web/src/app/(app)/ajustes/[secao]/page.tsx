@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useUi } from '@/components/AppShell';
 import { Icon, Seg, download } from '@/components/ui';
-import { COPY } from '@/lib/copy/pt-BR';
+import { COPY, tagLabel } from '@/lib/copy/pt-BR';
 import { addDays, todayLocal } from '@/lib/dates';
 import { addFactor, createBackup, db, exportCsv, persistStorage, restoreBackup, toggleFactor, updateSettings, wipeAll } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
@@ -81,7 +81,7 @@ export default function SecaoPage(): ReactNode {
     const grp = (kind: FactorKind, t: string): ReactNode => (
       <>
         <div className="sec"><h2>{t}</h2></div>
-        <div className="list">{(factors ?? []).filter((f) => f.kind === kind).map((f) => <div className="li" key={f.id}><span className="grow">{f.label}</span><button className="sw" role="switch" aria-checked={f.active} aria-label={f.label} onClick={() => void toggleFactor(f.id)} /></div>)}</div>
+        <div className="list">{(factors ?? []).filter((f) => f.kind === kind).map((f) => <div className="li" key={f.id}><span className="grow">{f.kind === 'tag' ? tagLabel(f.label) : f.label}</span><button className="sw" role="switch" aria-checked={f.active} aria-label={f.kind === 'tag' ? tagLabel(f.label) : f.label} onClick={() => void toggleFactor(f.id)} /></div>)}</div>
         <div className="row" style={{ marginTop: 8 }}><Field label={`Novo fator em ${t}`} placeholder="Novo fator" value={kind === txt2 ? txt : ''} onChange={(v) => { setTxt2(kind); setTxt(v); }} />
           <button className="btn sm" onClick={async () => { if (txt2 === kind && txt.trim()) { await addFactor(kind, txt); setTxt(''); } }}>Adicionar</button></div>
       </>

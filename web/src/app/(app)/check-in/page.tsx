@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useUi } from '@/components/AppShell';
 import { Dial, Icon, clamp, fmtDur, fmtH, pad, toHours } from '@/components/ui';
-import { COPY } from '@/lib/copy/pt-BR';
+import { COPY, tagLabel } from '@/lib/copy/pt-BR';
 import { parseLocal, todayLocal } from '@/lib/dates';
 import { completeCheckIn, db, getCheckIn, listEpisodes, removeCheckIn, saveBlock } from '@/lib/db';
 import { useFactors, useSettings } from '@/lib/hooks';
@@ -151,7 +151,7 @@ function CheckInInner(): ReactNode {
       const sel = (b[it.k] as string[] | undefined) ?? [];
       const lst = it.list ?? (it.src === 'subs' ? subs : tags);
       const tog = (v: string): void => set(c.id, it.k, sel.includes(v) ? sel.filter((x) => x !== v) : v === 'Nada' ? ['Nada'] : [...sel.filter((x) => x !== 'Nada'), v]);
-      return <div className="sc2" key={it.k}><div className="sl">{it.l}</div><div className="chips">{lst.map((o) => <button key={o} className={`chip sm ${sel.includes(o) ? 'sel' : ''}`} aria-pressed={sel.includes(o)} onClick={() => tog(o)}>{o}</button>)}</div></div>;
+      return <div className="sc2" key={it.k}><div className="sl">{it.l}</div><div className="chips">{lst.map((o) => <button key={o} className={`chip sm ${sel.includes(o) ? 'sel' : ''}`} aria-pressed={sel.includes(o)} onClick={() => tog(o)}>{it.src === 'tags' ? tagLabel(o) : o}</button>)}</div></div>;
     }
     if (it.t === 'multi') {
       const sel = (b[it.k] as string[] | undefined) ?? [];

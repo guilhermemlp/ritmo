@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useUi } from '@/components/AppShell';
 import { Face, Icon, ViewSwitch } from '@/components/ui';
-import { COPY } from '@/lib/copy/pt-BR';
+import { COPY, tagLabel } from '@/lib/copy/pt-BR';
 import { parseLocal, todayLocal } from '@/lib/dates';
 import { db, removeNote, upsertNote } from '@/lib/db';
 import { useFactors, useNotes } from '@/lib/hooks';
@@ -25,7 +25,7 @@ function Card({ n, active, onOpen }: { n: Note; active: boolean; onOpen: () => v
     <button className={`ncard ${active ? 'act' : ''}`} onClick={onOpen}>
       <div className="row between"><span className="eyebrow">{dShort(n.createdAt)}</span><span className="row" style={{ gap: 8, color: 'var(--mute)' }}>{n.pinned && <Icon n="pin" s={16} />}{n.mood && <Face v={n.mood} s={20} />}</span></div>
       <h3>{n.title || 'Sem título'}</h3><p className="clamp">{n.text}</p>
-      {n.tags.length > 0 && <div className="tg">{n.tags.map((t) => <span key={t}>{t}</span>)}</div>}
+      {n.tags.length > 0 && <div className="tg">{n.tags.map((t) => <span key={t}>{tagLabel(t)}</span>)}</div>}
     </button>
   );
 }
@@ -85,7 +85,7 @@ function Editor({ note, tagsAll, onBack, onSaved, wide, day, fromDay }: { note: 
         <div className="row between"><div><div className="eyebrow" style={{ marginBottom: 4 }}>Como eu estava</div>
           <div className="mf" role="group" aria-label="Como eu estava">{([1, 2, 3, 4, 5] as const).map((v) => <button key={v} className={mood === v ? 'sel' : ''} aria-label={COPY.scale.labels[v - 1]} aria-pressed={mood === v} onClick={() => setMood(mood === v ? undefined : v)}><Face v={v} s={26} /></button>)}</div></div>
           <span className="muted">{words(text)} palavras</span></div>
-        <div className="chips">{tagsAll.map((g) => <button key={g} className={`chip sm ${tags.includes(g) ? 'sel' : ''}`} aria-pressed={tags.includes(g)} onClick={() => setTags(tags.includes(g) ? tags.filter((x) => x !== g) : [...tags, g])}>{g}</button>)}</div>
+        <div className="chips">{tagsAll.map((g) => <button key={g} className={`chip sm ${tags.includes(g) ? 'sel' : ''}`} aria-pressed={tags.includes(g)} onClick={() => setTags(tags.includes(g) ? tags.filter((x) => x !== g) : [...tags, g])}>{tagLabel(g)}</button>)}</div>
       </div>
     </>
   );
@@ -129,7 +129,7 @@ function Inner(): ReactNode {
     <>
       <ViewSwitch on="n" />
       <label className="search"><Icon n="search" s={20} /><input id="sq" type="search" placeholder={`Buscar nas notas${wide ? '  ( / )' : ''}`} aria-label="Buscar nas notas" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-      {used.length > 0 && <div className="chips" style={{ margin: '12px 0 4px' }}>{used.map((t) => <button key={t} className={`chip sm ${tag === t ? 'sel' : ''}`} aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>{t}</button>)}</div>}
+      {used.length > 0 && <div className="chips" style={{ margin: '12px 0 4px' }}>{used.map((t) => <button key={t} className={`chip sm ${tag === t ? 'sel' : ''}`} aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>{tagLabel(t)}</button>)}</div>}
       <div style={{ marginTop: 6 }}>{cards}</div>
     </>
   );

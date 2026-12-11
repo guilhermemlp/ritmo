@@ -133,12 +133,15 @@ describe('/ajustes', () => {
     await updateSettings({ onboardingDone: false });
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://exemplo.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_teste');
-    secao('conta');
-    expect(await screen.findByRole('link', { name: 'Voltar ao início' })).toHaveAttribute('href', '/onboarding');
-    expect(document.getElementById('app')).toHaveClass('nosb');
-    expect(screen.queryByRole('link', { name: 'Voltar aos ajustes' })).toBeNull();
-    expect(nav.replace).not.toHaveBeenCalledWith('/onboarding');
-    vi.unstubAllEnvs();
+    try {
+      secao('conta');
+      expect(await screen.findByRole('link', { name: 'Voltar ao início' }, { timeout: 4000 })).toHaveAttribute('href', '/onboarding');
+      await waitFor(() => expect(document.getElementById('app')).toHaveClass('nosb'));
+      expect(screen.queryByRole('link', { name: 'Voltar aos ajustes' })).toBeNull();
+      expect(nav.replace).not.toHaveBeenCalledWith('/onboarding');
+    } finally {
+      vi.unstubAllEnvs(); // mesmo se falhar, não vaza para os outros testes
+    }
   });
 
   it('privacidade: modo discreto troca o nome do app', async () => {

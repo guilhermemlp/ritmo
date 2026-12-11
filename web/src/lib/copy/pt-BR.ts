@@ -80,3 +80,12 @@ const EMOTION_LABEL: Record<string, string> = Object.fromEntries(COPY.emotions.l
 /** Rótulos das emoções salvas, na ordem em que foram marcadas. Ids desconhecidos (de versões futuras) ficam de fora. */
 export const emotionLabels = (ids: readonly string[] | undefined): string[] =>
   (ids ?? []).map((id) => EMOTION_LABEL[id]).filter((l): l is string => !!l);
+
+/**
+ * Marcadores do dia ("O que marcou o dia?") cujo texto salvo difere do que a tela mostra.
+ * O texto salvo é o identificador: está nos check-ins, nas notas e no id do fator padrão
+ * (`padrao-tag-solidao`), por isso não muda. "Solidão" aqui é a circunstância (passar parte do
+ * dia sem companhia); o sentimento é a emoção Solidão, no bloco Humor (RF-55).
+ */
+const TAG_LABEL: Record<string, string> = { 'Solidão': 'Fiquei sozinho(a)' };
+export const tagLabel = (saved: string): string => TAG_LABEL[saved] ?? saved;

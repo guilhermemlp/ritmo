@@ -145,7 +145,7 @@ Entrada comum: `{ days: DayRecord[]; pauses: PauseRange[] }`. `DayRecord` é a v
 
 ## 6. CSV, backup e privacidade
 
-- **CSV:** UTF-8 com BOM, separador `;`, `\r\n`, booleanos `sim/não`, listas `a|b`, ausente vazio. Uma linha por check-in; a coluna `emocoes` (logo após `humor`) traz os rótulos pt-BR das emoções (`Tristeza|Irritabilidade`); episódios em CSV separado (`ritmo_episodios_*.csv`). Cabeçalhos pt-BR.
+- **CSV:** UTF-8 com BOM, separador `;`, `\r\n`, booleanos `sim/não`, listas `a|b`, ausente vazio. Uma linha por check-in; a coluna `emocoes` (logo após `humor`) traz os rótulos pt-BR das emoções (`Tristeza|Irritabilidade`); depois de `duracao_s` vêm, nesta ordem, as colunas do aprofundamento (RF-55): `humor_oscilou` (sim/vazio), `humor_direcao`, `humor_outro_legado` (`mood.extra`), `energia_oscilou`, `energia_direcao`, `energia_combinacao_legado` (`energy.combo`), `sono_qualidade`, `sono_despertares`, `pensamentos_outro` (`cognition.main`), `ciclo_fase`, `ciclo_sensacoes` (lista `a|b`). Colunas novas entram sempre no fim. `marcas` usa o rótulo mostrado na tela (`tagLabel`: o valor salvo "Solidão" sai como "Fiquei sozinho(a)"); episódios em CSV separado (`ritmo_episodios_*.csv`). Cabeçalhos pt-BR.
 - **Backup JSON:** `{ app:'ritmo', formatVersion:1, schemaVersion:1, exportedAt, settings, checkIns, episodes, notes, factors, pauses }`. Validação Zod; versão maior → `BACKUP_VERSION`.
 - **Resumo (PDF):** gerado no aparelho (`window.print` com CSS de impressão). Seções escolhidas pelo usuário; episódios podem ficar de fora; **notas nunca entram por padrão**.
 - **Modo discreto:** nome/ícone/notificações neutros.

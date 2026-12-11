@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { nav, route, freshDb, renderInShell } from '@/test/render';
-import { completeCheckIn, getCheckIn, getSettings, saveBlock, updateSettings } from '@/lib/db';
+import { completeCheckIn, db, getCheckIn, getSettings, saveBlock, updateSettings } from '@/lib/db';
 import { todayLocal } from '@/lib/dates';
 import { COPY } from '@/lib/copy/pt-BR';
 
@@ -260,6 +260,35 @@ describe('/check-in — revisão dos blocos (sem perguntas repetidas)', () => {
     await bloco(/Pensamentos e cognição/);
     expect(await screen.findByRole('radiogroup', { name: 'Ruminação (voltar ao que já aconteceu)' })).toBeInTheDocument();
     expect(opcoes(/Algo mais esteve presente/)).toEqual([COPY.checkIn.noDetail, 'Preocupação', 'Mente vazia']);
+  });
+});
+
+describe('marcador "Solidão" (circunstância) × emoção Solidão', () => {
+  it('a tela mostra "Fiquei sozinho(a)", mas o valor salvo e o id do fator continuam os mesmos', async () => {
+    await updateSettings({ onboardingDone: true });
+    route.path = '/check-in';
+    route.search = 'slot=evening';
+    renderInShell(<CheckInPage />);
+    await screen.findAllByRole('radio');
+    await userEvent.click(screen.getByRole('button', { name: /Rotina, medicação e consumo/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Fiquei sozinho(a)' }));
+    await waitFor(async () => expect((await getCheckIn(todayLocal(), 'evening'))?.answers.routine?.tags).toEqual(['Solidão']));
+    const fator = await db().factors.get('padrao-tag-solidao');
+    expect(fator?.label).toBe('Solidão');
+    // A emoção continua com o próprio nome, no bloco Humor.
+    await userEvent.click(screen.getByRole('button', { name: /Humor/ }));
+    expect(await screen.findByRole('button', { name: 'Solidão' })).toBeInTheDocument();
+  });
+
+  it('registro antigo com "Solidão" aparece marcado no novo rótulo', async () => {
+    await saveBlock(todayLocal(), 'evening', 'routine', { tags: ['Solidão'] });
+    await updateSettings({ onboardingDone: true });
+    route.path = '/check-in';
+    route.search = 'slot=evening';
+    renderInShell(<CheckInPage />);
+    await screen.findAllByRole('radio');
+    await userEvent.click(screen.getByRole('button', { name: /Rotina, medicação e consumo/ }));
+    expect(await screen.findByRole('button', { name: 'Fiquei sozinho(a)' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 
